@@ -138,10 +138,58 @@ Ikke gennemført: åbning i Microsoft Excel (ikke tilgængelig i testmiljøet) o
 
 Ikke gennemført: login på en rigtig Dropbox-konto (kræver din app key og netværk, som testmiljøet ikke har) og installation som app på en telefon.
 
+## Fase 6 – fuld testkørsel
+
+**139 automatiske tests er bestået, 0 fejlede.** Nye tests dækker resten af §46: enkelte helligdage i flere år, helligdag i weekenden, særskilt regel og "ingen tillæg", brugerdefineret helligdag med normtidsregler, konstitution i 3, 4 og 5 dage, afbrudt og hen over månedsskifte, manuelt valgte enheder, flere perioder og tidligere indberettede, import af allerede indberettede registreringer, bevarelse af formler, arkbeskyttelse, datavalidering, flettede celler og udskriftslayout, kun medarbejderoplysninger, ét weekendtillæg, helligdag efter regel, konstitution alene, alle typer samtidigt, 16 hverdage, 10 og 11 weekendrækker og flere bilag i samme eksport.
+
+### Sammenligning med LibreOffice
+
+`tools/sammenlign-libreoffice.py` registrerer 24 arbejdsperioder med brugerens godkendte regler (B1–B8), bygger lønbilaget, lægger hver række i sit eget bilag og lader LibreOffice genberegne skabelonen. Derudover genberegnes det samlede bilag med B3 = A og B3 = C.
+
+**Resultat: 0 afvigelser** mellem appens forventede tal og skabelonens egne formler.
+
+| Række i lønbilaget | Timer (app = LibreOffice) | Resultat |
+|---|---|---|
+| 2026-11-04 18:00–19:00 | 1030: 1 | Ens |
+| 2026-11-05 18:00–20:00 | 1030: 1, 1031: 1 | Ens |
+| 2026-11-06 18:30–21:15 | 1030: 0,5, 1031: 1, 1032: 1,25 | Ens |
+| 2026-11-09 18:00–21:30 | 1030: 1, 1031: 1, 1032: 1,5 | Ens |
+| 2026-11-10 22:00–02:00 | 1032: 4 | Ens |
+| 2026-11-16 22:00–06:00 | 1032: 8 | Ens |
+| 2026-11-20 20:00–00:00 | 1032: 4 | Ens |
+| 2026-11-21 00:00–01:00 | 1033: 1 | Ens |
+| 2026-11-21 10:00–18:00 | 1033: 8 | Ens |
+| 2026-11-22 20:00–00:00 | 1033: 4 | Ens |
+| 2026-11-23 19:00–23:45 | 1031: 1, 1032: 3,75 | Ens |
+| 2026-11-24 18:15–19:45 | 1030: 0,75, 1031: 0,75 | Ens |
+| 2026-11-25 18:00–20:15 | 1030: 1, 1031: 1, 1032: 0,25 | Ens |
+| 2026-12-05 00:00–23:45 | 1033: 23,75 | Ens |
+| 2026-12-07 20:00–06:00 | 1032: 10 | Ens |
+| 2026-12-08 23:00–05:00 | 1032: 6 | Ens |
+| 2026-12-09 18:00–18:45 | 1030: 0,75 | Ens |
+| 2026-12-14 18:00–00:00 | 1030: 1, 1031: 1, 1032: 4 | Ens |
+| 2026-12-24 15:00–21:00 | 1033: 6 | Ens |
+| 2026-12-25 10:00–14:00 | 1033: 4 | Ens |
+
+Rækker, som skabelonen ikke kan regne korrekt, og som appen derfor spærrer (skal indberettes på anden vis):
+
+| Række |
+|---|
+| 2026-11-12 00:00–04:00 |
+| 2026-11-13 04:00–06:00 |
+| 2026-11-23 00:00–01:00 |
+| 2026-12-10 05:00–06:00 |
+
+Ikke en del af lønbilaget: 09–17 og 09–18 (ingen genetid).
+
+### Afventer manuel test
+
+Microsoft Excel, rigtig Dropbox-konto, flere enheder og telefoner. Se `docs/06-manuel-test.md`.
+
 ### Sådan køres testene
 
 ```
 python3 -m http.server 8000
 ```
 
-Åbn `http://localhost:8000/test.html`. Testene bruger en separat database i browseren (`geneskema-test`) og rører ikke dine rigtige data.
+Åbn `http://localhost:8000/test.html`, eller kør `python3 tools/koer-tests.py` (port 8765). Testene bruger en separat database i browseren (`geneskema-test`) og rører ikke dine rigtige data.

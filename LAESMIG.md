@@ -2,7 +2,7 @@
 
 Personlig webapp til arbejdstidsregistrering, timebalance, genetillæg og konstitutionstillæg. Appen udfylder den officielle lønbilagsskabelon `Genetillaeg-skabelon.xlsx` uden at ændre dens form eller funktion. Alle data ligger i én Excel-fil, `Arbejdstid.xlsx`, lokalt eller i en Dropbox-mappe.
 
-**Status: fase 5 (Dropbox og finish) er færdig.** Fase 6 (fuld test, manuelle Excel-tests og deploymentvejledning) er næste.
+**Status: version 1.0.0 er færdig.** Alle 139 automatiske tests er bestået, og lønbilaget er sammenlignet med LibreOffice uden afvigelser. Det, der kræver Microsoft Excel eller en telefon, står i `docs/06-manuel-test.md`.
 
 Appen ligger på https://roberthendel-dk.github.io/geneskema/ (brug Chrome eller Edge for at gemme direkte i filen).
 
@@ -58,12 +58,18 @@ Brug Chrome eller Edge på en computer for at gemme direkte i filen. Safari og F
 | `docs/02-datamodel.md` | Arkene i `Arbejdstid.xlsx` |
 | `docs/03-arkitektur.md` | Opbygning, dataflow og lagring |
 | `docs/04-testplan.md` | Testplan |
-| `docs/05-testrapport.md` | Testresultater |
-| `tests/csv/` | CSV-testfiler (dansk, engelsk, tabulator, Windows-tegnsæt, tvetydige datoer) |
+| `docs/05-testrapport.md` | Testresultater, inkl. sammenligning med LibreOffice |
+| `docs/06-manuel-test.md` | Tjekliste til test i Excel, Dropbox og på telefon |
+| `docs/07-deployment.md` | Sådan lægges appen online, opdateres og flyttes |
+| `docs/08-acceptkriterier.md` | Status for kravspecifikationens acceptkriterier |
+| `sw.js`, `manifest.webmanifest`, `icon*` | Offlinebrug og installation som app |
+| `tests/csv/` | CSV-testfiler (dansk, engelsk, tabulator, Windows-tegnsæt, tvetydige datoer, ugenumre) |
 | `tests/xlsx/` | Excel-testfiler (dagsregistreringer, dato og tid i samme celle, ugesummer) |
 | `skabelon/Genetillaeg-skabelon.xlsx` | Originalen, uændret (SHA-256 `9dfddba8…838dd`) |
 | `mockups/` | Skærmskitser fra fase 0 |
 | `tools/genberegn.py` | Udfylder skabelonen og genberegner den med LibreOffice |
+| `tools/sammenlign-libreoffice.py` | Sammenligner appens lønbilag med LibreOffice' genberegning |
+| `tools/koer-tests.py` | Kører `test.html` uden skærm |
 
 ## Dropbox (valgfrit)
 
@@ -88,6 +94,7 @@ Login gemmes kun i browseren, aldrig i arbejdstidsfilen.
 
 ## Versionshistorik
 
+- 15.12.2026 – Version 1.0.0: fuld testkørsel (139 tests), sammenligning med LibreOffice, tjekliste til manuel test, deploymentvejledning og status for acceptkriterierne.
 - 15.12.2026 – Fase 5: direkte Dropbox-integration, statistik med eksport, arbejdstid pr. ugenummer og import af ugenumre, PWA/offline, spring-til-indhold og eksport/rydning af lokale data. 128 automatiske tests.
 - 15.12.2026 – Svar på B1–B10 lagt ind som godkendte regler, normtid for enkelte uger og feriesaldo. 119 automatiske tests.
 - 15.12.2026 – Fase 4: lønbilag i den officielle skabelon (indlejret og kontrolleret med SHA-256), valg af genberegning (B3), opdeling i flere bilag, filkontrol, indberetningsmappe, historik, statusforløb og e-mailudkast. 114 automatiske tests, og eksporterede bilag er genberegnet i LibreOffice med samme resultat som appen.
