@@ -186,6 +186,10 @@ Kravspecifikationen dækker registrering af ferie og feriefridage, men ikke en s
 | T38 | `Indberetningsdetaljer` gemmer hver skrevet celle, aflæsningen og koblingen til tillæggene. Det er grundlaget for genskabelse, når den oprindelige fil ikke findes | §23 |
 | T40 | Normtid for enkelte uger gemmes i indstillingen `normtid_uger` (mandag → normtid pr. ugedag) og går forud for gyldighedsperioderne | B9 |
 | T41 | Feriesaldo beregnes af fravær af typen ferie og feriefridag. Delvise dage tæller som minutter/dagens normtid. Holdt ferie trækkes fra ældste ikke-udløbne optjening. Indstillinger i `ferie` (JSON) | B10 |
+| T42 | Dropbox: OAuth 2 med PKCE i browseren (ingen app secret, ingen server). Refresh token i IndexedDB ved "husk login", ellers sessionStorage. Upload med `mode: update` og filens rev. Konflikt (409) → hent, flet og prøv igen én gang | §33, §8 |
+| T43 | Statistik beregnes ved visning og gemmes ikke. Grafer er simple SVG uden bibliotek. Eksport som CSV (semikolon, decimalkomma, BOM) eller Excel | §29 |
+| T44 | Ugenumre ved import: en række uden dato, men med ugenummer, bliver en ugesum mandag–søndag (ISO 8601). Året tages fra ugeværdien, en årskolonne eller et standardår | Brugerønske 15.12.2026 |
+| T45 | PWA: service worker cacher kun appens egne filer, netværk først for siden selv. Dropbox og andre tjenester går altid direkte | §43 |
 | T39 | Annullering af en eksport, der ikke er sendt, sætter tillæggene tilbage til "klar". Status "indberettet" sættes kun, når brugeren bekræfter, at bilaget er sendt | §24 |
 | T11 | `tools/genberegn.py` (Python + LibreOffice headless) bruges til at efterregne lønbilag i testene. Det er ikke en del af appen | Kravet om at sammenligne med skabelonens faktiske resultater (§38) |
 

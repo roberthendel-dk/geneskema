@@ -8,7 +8,12 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.dropboxapi.com https://content.dropboxapi.com; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light dark">
-<link rel="icon" href="data:,">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#0f1e36">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Arbejdstid">
 <title>Arbejdstid &amp; Genetillæg</title>
 <style>
 /* ================================================================
@@ -208,6 +213,7 @@ tr.idag-raekke td{background:var(--accent-lys)}
 </style>
 </head>
 <body>
+<a class="springlink" href="#indhold" onclick="event.preventDefault();document.getElementById('indhold').focus()">Spring til indhold</a>
 <div class="app">
   <nav class="menu" aria-label="Hovedmenu" id="menu"></nav>
   <main>
@@ -215,7 +221,7 @@ tr.idag-raekke td{background:var(--accent-lys)}
       <h1 id="sidetitel">Arbejdstid &amp; Genetillæg</h1>
       <div class="filstatus" id="filstatus" role="status" aria-live="polite"></div>
     </header>
-    <div class="indhold" id="indhold"></div>
+    <div class="indhold" id="indhold" tabindex="-1"></div>
   </main>
 </div>
 <nav class="bundmenu" aria-label="Menu" id="bundmenu"></nav>
@@ -227,7 +233,7 @@ tr.idag-raekke td{background:var(--accent-lys)}
    GRUNDLAG
    ================================================================ */
 const GS = window.GS = {};
-const APP_VERSION = '1.0.0-fase4';
+const APP_VERSION = '1.0.0-fase5';
 const SKEMA_VERSION = 3;
 const TESTTILSTAND = /[?&]test\b/.test(location.search);
 GS.APP_VERSION = APP_VERSION; GS.SKEMA_VERSION = SKEMA_VERSION;
@@ -281,6 +287,13 @@ const U = GS.U = {
   datoPlus(d, n) { return U.utcTilDato(U.datoTilUTC(d) + n * 86400000); },
   dageMellem(a, b) { return Math.round((U.datoTilUTC(b) - U.datoTilUTC(a)) / 86400000); },
   ugedag(d) { const w = new Date(U.datoTilUTC(d)).getUTCDay(); return w === 0 ? 7 : w; }, // 1 = mandag
+  /** Mandagen i ISO-uge (år, uge) eller null, hvis ugen ikke findes */
+  isoUgeMandag(år, uge) {
+    if (!(uge >= 1 && uge <= 53) || !(år >= 1900 && år <= 2200)) return null;
+    const jan4 = `${år}-01-04`;
+    const d = U.datoPlus(U.mandag(jan4), (uge - 1) * 7);
+    return U.isoUge(d).uge === uge && U.isoUge(d).aar === år ? d : null;
+  },
   isoUge(d) {
     const t = new Date(U.datoTilUTC(d));
     const dag = U.ugedag(d);
@@ -1132,7 +1145,7 @@ const HENT = GS.HENT = {
    GEM-FLOW: autosave, status, konfliktkontrol og arbejdskopi
    ================================================================ */
 const GEM = GS.GEM = (() => {
-  let gemmer = false, igen = false, status = { tekst: 'Ingen fil åbnet', niveau: 'ingen', tid: null };
+  let gemmer = false, igen = false, igenKonflikt = false, status = { tekst: 'Ingen fil åbnet', niveau: 'ingen', tid: null };
   const lyttere = new Set();
   function sætStatus(tekst, niveau, tid = status.tid) { status = { tekst, niveau, tid }; for (const f of lyttere) f(status); }
   const planlæg = U.debounce(() => gem(), TESTTILSTAND ? 50 : 1500);
@@ -1208,13 +1221,15 @@ const GEM = GS.GEM = (() => {
       if (filMeta.download) sætStatus('Downloadet som ny fil – ikke gemt på den oprindelige placering', 'advarsel', TID.nuISO());
       else sætStatus('Alle ændringer gemt', 'ok', TID.nuISO());
       DATA.udsend('gemt');
+      igenKonflikt = false;
       return true;
     } catch (e) {
       console.error(e);
       DATA.aendret = true;
       gemArbejdskopi();
-      sætStatus(e.kode === 'adgang' ? 'Manglende adgang til fil' : 'Ændringer ikke gemt', 'fejl');
-      if (GS.UI) GS.UI.besked('Ændringerne er bevaret lokalt, men er endnu ikke gemt i Excel-filen. ' + (e.message || ''), 'fejl', { varig: true });
+      if (e.kode === 'konflikt' && !igenKonflikt) { igenKonflikt = true; igen = true; sætStatus('Henter ændringer fra Dropbox', 'arbejder'); return false; }
+      sætStatus(e.kode === 'adgang' ? 'Manglende adgang til fil' : e.kode === 'netværk' ? 'Offline – ændringer afventer' : 'Ændringer ikke gemt', 'fejl');
+      if (GS.UI && e.kode !== 'netværk') GS.UI.besked('Ændringerne er bevaret lokalt, men er endnu ikke gemt i Excel-filen. ' + (e.message || ''), 'fejl', { varig: true });
       return false;
     } finally {
       gemmer = false;
@@ -1506,7 +1521,7 @@ UI.tegnMenu = () => {
     <a href="#arbejdstid"${side === 'arbejdstid' ? ' aria-current="page"' : ''}>${ikon('arbejdstid')}Arbejdstid</a>
     <button class="plus" data-h="ny-registrering" aria-label="Registrér arbejdstid"><span class="rund">${ikon('plus')}</span></button>
     <a href="#kalender"${side === 'kalender' ? ' aria-current="page"' : ''}>${ikon('kalender')}Kalender</a>
-    <button data-h="mobilmenu"${['import', 'indstillinger', 'indberetning', 'historik'].includes(side) ? ' aria-current="page"' : ''}>${ikon('mere')}Mere</button>` : '';
+    <button data-h="mobilmenu"${['import', 'indstillinger', 'indberetning', 'historik', 'ferie', 'statistik'].includes(side) ? ' aria-current="page"' : ''}>${ikon('mere')}Mere</button>` : '';
 };
 UI.tegnStatus = () => {
   const el = document.getElementById('filstatus');
@@ -2855,6 +2870,8 @@ const IMPORT = GS.IMPORT = (() => {
     arbejdstype: { navn: 'Arbejdstype', syn: ['arbejdstype', 'worktype', 'kategori', 'category', 'type'] },
     fravær: { navn: 'Fravær', syn: ['fravær', 'fravaer', 'absence', 'fraværstype', 'absencetype', 'leave'] },
     konstitution: { navn: 'Konstitution', syn: ['konstitution', 'konstitueret', 'acting'] },
+    uge: { navn: 'Ugenummer', syn: ['uge', 'ugenr', 'ugenummer', 'week', 'weekno', 'weeknumber', 'uge nr', 'isouge'] },
+    aar: { navn: 'År', syn: ['år', 'aar', 'year', 'årstal', 'aarstal'] },
     ekstern_id: { navn: 'Eksternt id', syn: ['id', 'eksterntid', 'entryid', 'uuid', 'registreringsid', 'timeentryid', 'nr'] },
   };
   const norm = s => String(s || '').toLowerCase().replace(/[\s._\-()\/]+/g, '').replace(/[:]/g, '');
@@ -2966,7 +2983,7 @@ const IMPORT = GS.IMPORT = (() => {
       if (!ark.some(a => a.rækker.length > 1)) throw new Error('Excel-filen indeholder ingen ark med en overskriftsrække og data.');
       xl = { ark, valgt: ark.reduce((b, a, i) => a.rækker.length > ark[b].rækker.length ? i : b, 0) };
     } else ({ tekst, tegnsæt } = CSV.dekod(bytes));
-    const t = { filnavn: navn, bytes, hash: await U.sha256(bytes), type: xl ? 'xlsx' : 'csv', xl, tegnsæt, sep: tekst != null ? CSV.separator(tekst) : null, datoformat: 'auto', varighedsformat: 'auto', pauseformat: 'minutter', standard: { anledning: '', arbejdstype: '' }, dubletValg: 'spring', rækkeValg: {}, datoBekræftet: false, profil: null, profilNavn: '', resultat: null };
+    const t = { filnavn: navn, bytes, hash: await U.sha256(bytes), type: xl ? 'xlsx' : 'csv', xl, tegnsæt, sep: tekst != null ? CSV.separator(tekst) : null, datoformat: 'auto', varighedsformat: 'auto', pauseformat: 'minutter', standard: { anledning: '', arbejdstype: '', aar: '' }, dubletValg: 'spring', rækkeValg: {}, datoBekræftet: false, profil: null, profilNavn: '', resultat: null };
     tilstand = t;
     opdelt(t, tekst ?? undefined);
     const tidligere = DATA.aktive('Importhistorik').find(h => h.fil_hash === t.hash && !h.fortrudt);
@@ -2997,6 +3014,20 @@ const IMPORT = GS.IMPORT = (() => {
   }
 
   /** Bygger forhåndsvisning med status for hver række */
+  /** Læser "23", "uge 23", "Uge 23 2024", "2024-W23", "23/2024", "2024-23" */
+  function ugeFra(rå, årRå) {
+    const v = String(rå).trim().toLowerCase().replace(/^uge\s*/, '').replace(/^w\s*/, '');
+    let uge = null, år = null, m;
+    if ((m = v.match(/^(\d{4})\s*[-\/ ]?\s*w?\s*(\d{1,2})$/))) { år = +m[1]; uge = +m[2]; }
+    else if ((m = v.match(/^(\d{1,2})\s*(?:[-\/., ]\s*|\s+(?:i\s+)?)(\d{4}|\d{2})$/))) { uge = +m[1]; år = +m[2] < 100 ? 2000 + +m[2] : +m[2]; }
+    else if ((m = v.match(/^(\d{1,2})(?:[.,]0+)?$/))) { uge = +m[1]; }
+    else return { fejl: `Ugenummeret "${rå}" kan ikke læses.` };
+    if (år == null && årRå) { const a = String(årRå).trim().match(/^(\d{4})/); if (a) år = +a[1]; }
+    if (år == null) return { fejl: `Året mangler til uge ${uge}. Tilføj en kolonne med år, eller angiv standardår for ugenumre.` };
+    const mandag = U.isoUgeMandag(år, uge);
+    if (!mandag) return { fejl: `Uge ${uge} findes ikke i ${år}.` };
+    return { uge, år, mandag };
+  }
   function byg(t = tilstand) {
     const df = datoformat(t);
     const fmt = df.format;
@@ -3013,8 +3044,15 @@ const IMPORT = GS.IMPORT = (() => {
       const x = { nr: i + 2, fejl: [], adv: [], status: 'ny' };
       const dF = datoTid(get(r, 'dato'), fmt), sd = datoTid(get(r, 'start_dato'), fmt), ed = datoTid(get(r, 'slut_dato'), fmt);
       const st = datoTid(get(r, 'start_tid'), fmt), sl = datoTid(get(r, 'slut_tid'), fmt);
-      const dato = dF.dato || sd.dato || st.dato || null;
-      if (!dato) x.fejl.push(get(r, 'dato') || get(r, 'start_dato') ? `Ugyldig dato "${get(r, 'dato') || get(r, 'start_dato')}".` : 'Rækken mangler en dato.');
+      // Ugenummer: rækken bliver en periodesum mandag–søndag, når der ikke er en dato
+      let ugeSlut = null, ugeDato = null;
+      const ugeRå = get(r, 'uge');
+      if (ugeRå && !dF.dato && !sd.dato && !st.dato) {
+        const u = ugeFra(ugeRå, get(r, 'aar') || t.standard.aar);
+        if (u.fejl) x.fejl.push(u.fejl); else { ugeDato = u.mandag; ugeSlut = U.datoPlus(u.mandag, 6); }
+      }
+      const dato = dF.dato || sd.dato || st.dato || ugeDato || null;
+      if (!dato && !x.fejl.length) x.fejl.push(get(r, 'dato') || get(r, 'start_dato') ? `Ugyldig dato "${get(r, 'dato') || get(r, 'start_dato')}".` : 'Rækken mangler en dato.');
       if ((get(r, 'start_tid') && !st.tid && !st.dato) || (st.tidRå && !st.tid)) x.fejl.push(`Starttidspunktet "${get(r, 'start_tid')}" kan ikke læses.`);
       if ((get(r, 'slut_tid') && !sl.tid && !sl.dato) || (sl.tidRå && !sl.tid)) x.fejl.push(`Sluttidspunktet "${get(r, 'slut_tid')}" kan ikke læses.`);
       const varRå = get(r, 'varighed'), var_ = varighed(varRå, t.varighedsformat === 'auto' ? 'timer' : t.varighedsformat);
@@ -3053,7 +3091,7 @@ const IMPORT = GS.IMPORT = (() => {
         if (var_ != null && Math.abs(var_ - (b - (p || 0))) > 1 && Math.abs(var_ - b) > 1) x.adv.push(`Varigheden i filen (${U.fmtVarighed(var_)}) passer ikke med tidspunkterne (${U.fmtVarighed(b - (p || 0))}).`);
       } else if (var_ != null && var_ > 0) {
         Object.assign(a, { varighed_min: var_, mangler_tider: true });
-        const tilDato = ed.dato || sl.dato || null;
+        const tilDato = ed.dato || sl.dato || ugeSlut || null;
         if (tilDato && tilDato > dato) {
           a.slut_dato = tilDato;
           x.periode = true;
@@ -3127,7 +3165,7 @@ const IMPORT = GS.IMPORT = (() => {
     DATA.ret('Importhistorik', importId, { fortrudt: TID.nuISO() });
     return { ændrede: ændrede.length, slettet: rk.length };
   }
-  return { celleTekst, arkTilRækker, erDatoformat, FELTER, autoMatch, signatur, analyserDatoer, datoSom, datoTid, varighed, fraværstype, indlæs, læsBytes, opdelt, byg, udfør, fortryd, tilstand: () => tilstand, nulstil: () => { tilstand = null; } };
+  return { ugeFra, celleTekst, arkTilRækker, erDatoformat, FELTER, autoMatch, signatur, analyserDatoer, datoSom, datoTid, varighed, fraværstype, indlæs, læsBytes, opdelt, byg, udfør, fortryd, tilstand: () => tilstand, nulstil: () => { tilstand = null; } };
 })();
 
 /* ---------- Importskærm ---------- */
@@ -3169,6 +3207,7 @@ SKÆRM.import = () => {
       <div class="felt"><label for="c-dato">Datoformat</label><select id="c-dato">${[['auto', `Automatisk (${{ dmy: 'dag-måned-år', ymd: 'år-måned-dag', mdy: 'måned/dag/år' }[df.format]})`], ['dmy', 'Dag-måned-år (14-12-2026)'], ['ymd', 'År-måned-dag (2026-12-14)'], ['mdy', 'Måned/dag/år (12/14/2026)']].map(([v, n]) => `<option value="${v}"${t.datoformat === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
       <div class="felt"><label for="c-var">Samlet arbejdstid er angivet i</label><select id="c-var">${[['auto', 'Timer (7,5 eller 7:30)'], ['minutter', 'Minutter (450)']].map(([v, n]) => `<option value="${v}"${t.varighedsformat === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
       <div class="felt"><label for="c-pause">Pause er angivet i</label><select id="c-pause">${[['minutter', 'Minutter (30)'], ['timer', 'Timer (0,5)']].map(([v, n]) => `<option value="${v}"${t.pauseformat === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+      ${t.match.includes('uge') && !t.match.includes('aar') ? `<div class="felt"><label for="c-aar">Standardår for ugenumre</label><input id="c-aar" inputmode="numeric" value="${U.esc(t.standard.aar || '')}" placeholder="fx 2024" style="width:120px"><div class="hjaelp">Bruges, når ugenummeret ikke indeholder året</div></div>` : ''}
       <div class="felt"><label for="c-anl">Anledning, hvis tom</label><input id="c-anl" list="c-anl-liste" value="${U.esc(t.standard.anledning || '')}"><datalist id="c-anl-liste">${DATA.anledninger().map(a => `<option value="${U.esc(a.navn)}">`).join('')}</datalist></div>
     </div>
     ${df.tvetydig ? `<div style="margin-top:10px">${advarselBoks(`<b>Datoformatet er tvetydigt.</b> Alle datoer i filen kan læses både som dag-måned og måned-dag. Appen bruger ${t.datoformat === 'mdy' ? 'måned/dag/år' : 'dag-måned-år'}. <label class="afkryds" style="margin-top:6px"><input type="checkbox" id="c-datobekraeft"${t.datoBekræftet ? ' checked' : ''}> Jeg har kontrolleret datoerne i forhåndsvisningen</label>`)}</div>` : ''}
@@ -3212,6 +3251,7 @@ SKÆRM.efter_import = () => {
   på('#c-var', e => { t.varighedsformat = e.value; });
   på('#c-pause', e => { t.pauseformat = e.value; });
   på('#c-anl', e => { t.standard.anledning = e.value.trim(); });
+  på('#c-aar', e => { t.standard.aar = e.value.trim(); });
   på('#c-dublet', e => { t.dubletValg = e.value; });
   på('#c-datobekraeft', e => { t.datoBekræftet = e.checked; });
   ind.querySelectorAll('[data-match]').forEach(s => s.onchange = () => { const k = s.value; if (k) t.match = t.match.map(m => m === k ? '' : m); t.match[+s.dataset.match] = k; UI.tegn(); });
@@ -4164,8 +4204,10 @@ const LØNBILAG = GS.LØNBILAG = (() => {
     }
     // Gem i indberetningsmappen eller som download
     let placering = 'download';
-    const mappe = await IDB.hent('indberetningsMappe').catch(() => null);
-    if (mappe) {
+    const mappe = DATA.adapter?.dropbox ? null : await IDB.hent('indberetningsMappe').catch(() => null);
+    if (DATA.adapter?.dropbox) {
+      try { placering = await GS.gemLønbilagDropbox(filer); } catch (e) { console.warn(e); UI.besked('Lønbilaget kunne ikke gemmes på Dropbox (' + e.message + '). Det downloades i stedet.', 'advarsel'); placering = 'download'; }
+    } else if (mappe) {
       try {
         if ((await mappe.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await mappe.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('Ingen adgang');
         const år = await mappe.getDirectoryHandle(TID.idag().slice(0, 4), { create: true });
@@ -4407,8 +4449,12 @@ SKÆRM.historik = () => {
 SKÆRM.efter_historik = () => { const s = document.getElementById('h-søg'); if (s) s.oninput = U.debounce(() => { HIST.søg = s.value; UI.tegn(); document.getElementById('h-søg')?.focus(); }, 300); };
 HANDLINGER['h-hent'] = async el => {
   const rec = DATA.find('Indberetninger', el.dataset.id);
+  if (String(rec.fil_placering || '').startsWith('Dropbox:') && await DROPBOX.loggetInd()) {
+    try { const { bytes } = await DROPBOX.hentFil(rec.fil_placering.slice(8) + '/' + rec.filnavn); return HENT.download(bytes, rec.filnavn); }
+    catch (e) { UI.besked('Den oprindelige fil findes ikke længere på Dropbox. Lønbilaget genskabes fra øjebliksbilledet.', 'advarsel'); }
+  }
   const mappe = await IDB.hent('indberetningsMappe').catch(() => null);
-  if (mappe && rec.fil_placering && rec.fil_placering !== 'download') {
+  if (mappe && rec.fil_placering && rec.fil_placering !== 'download' && !rec.fil_placering.startsWith('Dropbox:')) {
     try {
       const år = await mappe.getDirectoryHandle(rec.fil_placering.split('/').pop());
       const f = await (await år.getFileHandle(rec.filnavn)).getFile();
@@ -4471,7 +4517,7 @@ SKÆRM.overblik = () => {
   return html;
 };
 const mobilmenuFase3 = HANDLINGER.mobilmenu;
-HANDLINGER.mobilmenu = () => { mobilmenuFase3(); const g = document.querySelector('.dialog .gitter'); if (g) g.insertAdjacentHTML('afterbegin', `<a class="knap stor" href="#indberetning">${ikon('fil')}Opret lønbilag</a><a class="knap stor" href="#historik">${ikon('historik')}Historik</a>`); };
+HANDLINGER.mobilmenu = () => { mobilmenuFase3(); const g = document.querySelector('.dialog .gitter'); if (g) g.insertAdjacentHTML('afterbegin', `<a class="knap stor" href="#indberetning">${ikon('fil')}Opret lønbilag</a><a class="knap stor" href="#historik">${ikon('historik')}Historik</a><a class="knap stor" href="#ferie">${ikon('ferie')}Ferie</a><a class="knap stor" href="#statistik">${ikon('statistik')}Statistik</a>`); };
 
 
 /* ================================================================
@@ -4740,6 +4786,477 @@ SKÆRM.indstillinger = () => {
   return indstillingerFase4().replace('<h3>Startsaldo</h3>', blok);
 };
 
+
+/* ================================================================
+   DROPBOX: direkte integration (valgfri). OAuth 2 med PKCE, App folder
+   ================================================================ */
+const DROPBOX = GS.DROPBOX = (() => {
+  const LS = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const LSs = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { } };
+  const SS = k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
+  const SSs = (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) { } };
+  let adgang = null;                 // { token, udløb } kun i hukommelsen
+  let hent = (...a) => fetch(...a);  // kan udskiftes i tests
+  const API = 'https://api.dropboxapi.com', INDHOLD = 'https://content.dropboxapi.com';
+  const b64url = buf => { let s = ''; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const tilfældig = n => b64url(crypto.getRandomValues(new Uint8Array(n)));
+  const omdirigering = () => location.origin + location.pathname;
+  /** Dropbox-API-Arg skal være ren ASCII */
+  const argHoved = o => JSON.stringify(o).replace(/[\u007f-￿]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+  const appKey = () => LS('gs_dbx_key');
+  function sætAppKey(k) { LSs('gs_dbx_key', k ? String(k).trim() : null); }
+  async function gemtToken() {
+    const s = SS('gs_dbx'); if (s) try { return JSON.parse(s); } catch (e) { }
+    return await IDB.hent('dropbox').catch(() => null);
+  }
+  async function gemToken(refresh_token, husk) {
+    if (husk) { await IDB.sæt('dropbox', { refresh_token }); SSs('gs_dbx', null); }
+    else { SSs('gs_dbx', JSON.stringify({ refresh_token })); await IDB.slet('dropbox').catch(() => { }); }
+  }
+  async function loggetInd() { return !!(adgang || (await gemtToken())?.refresh_token); }
+  async function login(husk = true) {
+    if (!appKey()) throw new Error('Angiv først app key for din Dropbox-app.');
+    const v = tilfældig(48), state = tilfældig(16);
+    const ch = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
+    SSs('gs_dbx_pkce', JSON.stringify({ v, state, husk, retur: location.hash }));
+    location.href = 'https://www.dropbox.com/oauth2/authorize?' + new URLSearchParams({ client_id: appKey(), response_type: 'code', code_challenge: ch, code_challenge_method: 'S256', token_access_type: 'offline', redirect_uri: omdirigering(), state });
+  }
+  async function tokenKald(params) {
+    const r = await hent(API + '/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: appKey(), ...params }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error('Dropbox afviste login: ' + (j.error_description || j.error || r.status)), { kode: 'login' });
+    adgang = { token: j.access_token, udløb: Date.now() + (Number(j.expires_in) || 14400) * 1000 - 60000 };
+    return j;
+  }
+  /** Afslutter login, når Dropbox sender brugeren tilbage med ?code= */
+  async function vedRetur() {
+    const q = new URLSearchParams(location.search);
+    if (!q.has('code') && !q.has('error')) return false;
+    let p = null; try { p = JSON.parse(SS('gs_dbx_pkce') || 'null'); } catch (e) { }
+    history.replaceState(null, '', omdirigering() + (p?.retur || ''));
+    SSs('gs_dbx_pkce', null);
+    if (q.has('error')) { UI.besked('Login på Dropbox blev afbrudt.', 'advarsel'); return true; }
+    if (!p || q.get('state') !== p.state) { UI.besked('Login på Dropbox kunne ikke bekræftes. Prøv igen.', 'fejl'); return true; }
+    const j = await tokenKald({ grant_type: 'authorization_code', code: q.get('code'), code_verifier: p.v, redirect_uri: omdirigering() });
+    await gemToken(j.refresh_token, p.husk);
+    UI.besked('Du er logget ind på Dropbox.', 'ok');
+    return true;
+  }
+  async function token() {
+    if (adgang && adgang.udløb > Date.now()) return adgang.token;
+    const t = await gemtToken();
+    if (!t?.refresh_token) throw Object.assign(new Error('Du er ikke logget ind på Dropbox.'), { kode: 'adgang' });
+    await tokenKald({ grant_type: 'refresh_token', refresh_token: t.refresh_token });
+    return adgang.token;
+  }
+  async function kald(url, init, igen = true) {
+    let r;
+    try { r = await hent(url, { ...init, headers: { ...init.headers, Authorization: 'Bearer ' + await token() } }); }
+    catch (e) { if (e.kode) throw e; throw Object.assign(new Error('Dropbox kunne ikke nås. Tjek internetforbindelsen.'), { kode: 'netværk' }); }
+    if (r.status === 401 && igen) { adgang = null; return kald(url, init, false); }
+    if (r.status === 409) {
+      const j = await r.json().catch(() => ({})); const s = j.error_summary || '';
+      throw Object.assign(new Error(s.startsWith('path/not_found') || s.includes('not_found') ? 'Filen findes ikke på Dropbox.' : 'Dropbox: ' + s), { konflikt: s.includes('conflict'), ikkeFundet: s.includes('not_found'), summary: s });
+    }
+    if (r.status === 429) throw Object.assign(new Error('Dropbox beder appen vente lidt. Prøv igen om et øjeblik.'), { kode: 'travl' });
+    if (!r.ok) throw new Error('Dropbox svarede med fejl ' + r.status);
+    return r;
+  }
+  async function rpc(ep, args) {
+    const r = await kald(`${API}/2/${ep}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: args == null ? 'null' : JSON.stringify(args) });
+    const t = await r.text(); return t ? JSON.parse(t) : null;
+  }
+  async function hentFil(sti) {
+    const r = await kald(`${INDHOLD}/2/files/download`, { method: 'POST', headers: { 'Dropbox-API-Arg': argHoved({ path: sti }) } });
+    const meta = JSON.parse(r.headers.get('Dropbox-API-Result') || '{}');
+    return { bytes: new Uint8Array(await r.arrayBuffer()), meta };
+  }
+  async function op(sti, bytes, mode = { '.tag': 'add' }, autorename = false) {
+    const r = await kald(`${INDHOLD}/2/files/upload`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': argHoved({ path: sti, mode, autorename, mute: true, strict_conflict: false }) }, body: bytes });
+    return r.json();
+  }
+  async function liste(sti = '', rekursiv = true) {
+    let j = await rpc('files/list_folder', { path: sti, recursive: rekursiv, include_deleted: false });
+    const ud = [...j.entries];
+    while (j.has_more) { j = await rpc('files/list_folder/continue', { cursor: j.cursor }); ud.push(...j.entries); }
+    return ud;
+  }
+  async function logUd() {
+    try { if (adgang) await kald(`${API}/2/auth/token/revoke`, { method: 'POST' }, false); } catch (e) { }
+    adgang = null; SSs('gs_dbx', null); await IDB.slet('dropbox').catch(() => { }); LSs('gs_dbx_sidste', null);
+  }
+  const erKonfliktkopi = navn => /conflicted copy|konfliktkopi|konflikterende kopi|\(.*kopi.*\)/i.test(navn);
+  return { appKey, sætAppKey, loggetInd, login, vedRetur, token, rpc, hentFil, op, liste, logUd, erKonfliktkopi, argHoved,
+    sidste: () => LS('gs_dbx_sidste'), sætSidste: s => LSs('gs_dbx_sidste', s),
+    _test: { sætHent: f => { hent = f; }, sætAdgang: a => { adgang = a; } } };
+})();
+
+class DropboxAdapter {
+  constructor(sti, rev = null) { this.sti = sti; this.navn = sti.split('/').pop(); this.type = 'Dropbox'; this.kanOvervåge = true; this.autogem = true; this.dropbox = true; this.rev = rev; }
+  async tilladelse(spørg = false) { if (await DROPBOX.loggetInd()) return true; if (spørg && DROPBOX.appKey()) { await GEM.gemArbejdskopi?.(); await DROPBOX.login(true); } return false; }
+  async status() { const m = await DROPBOX.rpc('files/get_metadata', { path: this.sti }); return { lastModified: m.rev, size: m.size }; }
+  async laes() { const { bytes, meta } = await DROPBOX.hentFil(this.sti); this.rev = meta.rev; return { bytes, meta: { lastModified: meta.rev, size: meta.size, hash: await U.sha256(bytes), rev: meta.rev } }; }
+  async skriv(bytes) {
+    const mode = this.rev ? { '.tag': 'update', update: this.rev } : { '.tag': 'add' };
+    try { const m = await DROPBOX.op(this.sti, bytes, mode, false); this.rev = m.rev; return { lastModified: m.rev, size: m.size, hash: await U.sha256(bytes), rev: m.rev }; }
+    catch (e) { if (e.konflikt) throw Object.assign(new Error('Filen er ændret på Dropbox i mellemtiden. Appen henter ændringerne og prøver igen.'), { kode: 'konflikt' }); throw e; }
+  }
+}
+GS.DropboxAdapter = DropboxAdapter;
+
+/** Åbn, opret og backup på Dropbox */
+const DBXFIL = GS.DBXFIL = {
+  async åbn(sti) {
+    const a = new DropboxAdapter(sti);
+    const { bytes, meta } = await a.laes();
+    await FIL.åbnBytes(bytes, a, meta);
+    DROPBOX.sætSidste(sti);
+    DBXFIL.backup(bytes).catch(e => console.warn('Dropbox-backup', e));
+    DBXFIL.tjekKonfliktkopier(sti).catch(() => { });
+  },
+  async opret(sti, profil) {
+    const model = DATA.nyModel(profil);
+    const a = new DropboxAdapter(sti);
+    DATA.indlæs(model, a, null);
+    BRUGERVALG.anvend();
+    const { bytes, meta } = await DATA.tilBytes();
+    try { DATA.filMeta = await a.skriv(bytes); }
+    catch (e) { DATA.luk?.(); throw e.kode === 'konflikt' ? new Error(`Der findes allerede en fil med navnet ${a.navn} på Dropbox. Vælg et andet navn, eller åbn den.`) : e; }
+    DATA.meta = meta; DATA.basis = U.kopi(DATA.tabeller); DATA.aendret = false;
+    DROPBOX.sætSidste(sti);
+    GEM.sætStatus('Alle ændringer gemt', 'ok', TID.nuISO());
+    DATA.udsend('indlæst');
+  },
+  /** Én backup pr. dag i /Backup */
+  async backup(bytes, tving = false) {
+    const idag = TID.idag();
+    let sidst = null; try { sidst = localStorage.getItem('gs_dbx_backup'); } catch (e) { }
+    if (!tving && sidst === idag) return null;
+    const t = TID.dele(Date.now());
+    const navn = `/Backup/Arbejdstid_backup_${t.dato}_${t.tid.replace(':', '')}.xlsx`;
+    const m = await DROPBOX.op(navn, bytes, { '.tag': 'add' }, true);
+    try { localStorage.setItem('gs_dbx_backup', idag); } catch (e) { }
+    return m;
+  },
+  async tjekKonfliktkopier(sti) {
+    const mappe = sti.slice(0, sti.lastIndexOf('/'));
+    const base = sti.split('/').pop().replace(/\.xlsx$/i, '').toLowerCase();
+    const filer = (await DROPBOX.liste(mappe, false)).filter(f => f['.tag'] === 'file' && f.path_lower !== sti.toLowerCase() && f.name.toLowerCase().startsWith(base) && DROPBOX.erKonfliktkopi(f.name));
+    if (filer.length) UI.besked(`Dropbox har lavet ${filer.length === 1 ? 'en konfliktkopi' : filer.length + ' konfliktkopier'} af arbejdstidsfilen: ${filer.map(f => f.name).join(', ')}. Den kan indeholde ændringer fra en anden enhed. Importér eller sammenlign den, før du sletter den.`, 'advarsel', { varig: true });
+    return filer;
+  },
+};
+
+/* --- Brugerflade til Dropbox --- */
+const velkomstFase4 = SKÆRM.velkomst;
+SKÆRM.velkomst = () => {
+  setTimeout(async () => {
+    const boks = document.getElementById('dbx-boks'); if (!boks) return;
+    const ind = await DROPBOX.loggetInd(), s = DROPBOX.sidste();
+    boks.innerHTML = `${ind && s ? `<button class="knap primaer" data-h="dbx-seneste">${ikon('fil')}Åbn seneste Dropbox-fil: ${U.esc(s.split('/').pop())}</button>` : ''}<button class="knap" data-h="dbx-aabn">${ikon('fil')}${ind ? 'Vælg fil på Dropbox' : 'Log ind på Dropbox'}</button>`;
+  }, 0);
+  const dbx = `<div class="kort gitter" style="gap:10px"><h2 style="margin:0">Direkte på Dropbox</h2>
+    <p class="lille daempet" style="margin:0">Til Safari, Firefox, iPhone og iPad, hvor appen ikke kan gemme i en lokal fil. Appen får kun adgang til sin egen mappe på Dropbox (Apps/…). Det er valgfrit, og det kræver, at du har oprettet en Dropbox-app.</p>
+    <div class="raekke" id="dbx-boks"></div></div>`;
+  return velkomstFase4().replace('<p class="lille daempet" style="margin:0">Appen har ingen server.', dbx + '<p class="lille daempet" style="margin:0">Appen har ingen server.');
+};
+function dbxAppKeyDialog() {
+  return new Promise(ok => {
+    let svar = null;
+    const { el, luk } = UI.dialog(`<h2>Forbind med Dropbox</h2>
+      <p style="margin:0">Første gang skal du oprette en gratis Dropbox-app, som kun bruges til Arbejdstid &amp; Genetillæg:</p>
+      <ol class="lille" style="margin:0;padding-left:18px;line-height:1.7">
+        <li>Gå til dropbox.com/developers/apps og vælg <b>Create app</b>.</li>
+        <li>Vælg <b>Scoped access</b> og <b>App folder</b>, og giv appen et navn, fx "Arbejdstid RH".</li>
+        <li>Under <b>Permissions</b>: slå <b>files.content.read</b> og <b>files.content.write</b> til, og klik <b>Submit</b>.</li>
+        <li>Under <b>Settings → OAuth 2 → Redirect URIs</b>: tilføj <span class="mono" style="word-break:break-all">${U.esc(location.origin + location.pathname)}</span></li>
+        <li>Kopiér <b>App key</b> og indsæt den herunder. App secret skal ikke bruges.</li>
+      </ol>
+      <div class="felt"><label for="dbx-key">App key</label><input id="dbx-key" autocomplete="off" spellcheck="false"></div>
+      <label class="afkryds"><input type="checkbox" id="dbx-husk" checked> Husk login på denne enhed</label>
+      <div class="fod"><button class="knap" data-v="nej">Annullér</button><button class="knap primaer" data-v="ja">Log ind på Dropbox</button></div>`, { vedLuk: () => ok(svar) });
+    el.querySelector('[data-v=nej]').onclick = luk;
+    el.querySelector('[data-v=ja]').onclick = () => { const k = el.querySelector('#dbx-key').value.trim(); if (!/^[a-z0-9]{8,32}$/i.test(k)) { el.querySelector('#dbx-key').setAttribute('aria-invalid', 'true'); return; } DROPBOX.sætAppKey(k); svar = { husk: el.querySelector('#dbx-husk').checked }; luk(); };
+  });
+}
+HANDLINGER['dbx-aabn'] = async () => {
+  if (!(await DROPBOX.loggetInd())) {
+    if (!DROPBOX.appKey()) { const s = await dbxAppKeyDialog(); if (!s) return; return DROPBOX.login(s.husk); }
+    const husk = await UI.bekræft('Log ind på Dropbox', 'Du sendes til Dropbox for at give appen adgang til dens egen mappe og kommer derefter tilbage hertil. Skal login huskes på denne enhed?', 'Ja, husk login', 'Kun denne gang');
+    return DROPBOX.login(!!husk);
+  }
+  await dbxVælgFil();
+};
+HANDLINGER['dbx-seneste'] = async () => { try { await DBXFIL.åbn(DROPBOX.sidste()); } catch (e) { UI.besked('Filen kunne ikke åbnes fra Dropbox: ' + e.message, 'fejl'); } };
+async function dbxVælgFil() {
+  let filer;
+  try { filer = (await DROPBOX.liste('', true)).filter(f => f['.tag'] === 'file' && /\.xlsx$/i.test(f.name) && !/^\/(indberetninger|backup|skabeloner)\//i.test(f.path_lower)); }
+  catch (e) { return UI.besked(e.message, 'fejl'); }
+  const { el, luk } = UI.dialog(`<h2>Vælg arbejdstidsfil på Dropbox</h2>
+    ${filer.length ? `<div class="gitter" style="gap:6px">${filer.map(f => `<button class="knap" style="justify-content:space-between" data-sti="${U.esc(f.path_display)}"><span>${U.esc(f.path_display)}</span><span class="lille daempet">${DROPBOX.erKonfliktkopi(f.name) ? '<span class="maerke m-gul">konfliktkopi</span> ' : ''}${U.esc(U.fmtTidspunkt(f.server_modified))}</span></button>`).join('')}</div>` : '<p class="daempet" style="margin:0">Der er ingen Excel-filer i appens mappe på Dropbox endnu.</p>'}
+    <h3 style="margin:6px 0 0">Opret ny arbejdstidsfil på Dropbox</h3>
+    <div class="gitter g2" style="gap:10px"><div class="felt"><label for="dbx-navn">Dit fulde navn</label><input id="dbx-navn"></div><div class="felt"><label for="dbx-nr">Medarbejdernummer</label><input id="dbx-nr" inputmode="numeric"></div></div>
+    <div class="felt"><label for="dbx-fil">Filnavn</label><input id="dbx-fil" value="Arbejdstid.xlsx"></div>
+    <div id="dbx-fejl"></div>
+    <div class="fod"><button class="knap" data-v="nej">Annullér</button><button class="knap primaer" data-v="opret">Opret fil på Dropbox</button></div>`, { bred: true });
+  el.querySelector('[data-v=nej]').onclick = luk;
+  el.querySelectorAll('[data-sti]').forEach(b => b.onclick = async () => { luk(); try { await DBXFIL.åbn(b.dataset.sti); } catch (e) { UI.besked('Filen kunne ikke åbnes: ' + e.message, 'fejl'); } });
+  el.querySelector('[data-v=opret]').onclick = async () => {
+    let fil = el.querySelector('#dbx-fil').value.trim().replace(/[\\/:*?"<>|]/g, '');
+    if (!fil) return; if (!/\.xlsx$/i.test(fil)) fil += '.xlsx';
+    try { await DBXFIL.opret('/' + fil, { navn: el.querySelector('#dbx-navn').value.trim(), medarbejdernummer: el.querySelector('#dbx-nr').value.trim() }); luk(); location.hash = '#overblik'; }
+    catch (e) { el.querySelector('#dbx-fejl').innerHTML = advarselBoks(U.esc(e.message), 'roed'); }
+  };
+}
+
+/* ================================================================
+   STATISTIK
+   ================================================================ */
+const STAT = GS.STAT = (() => {
+  const GRUPPER = [['ferie', 'Ferie', ['ferie', 'feriefridag']], ['syg', 'Sygdom', ['sygdom']], ['afsp', 'Afspadsering', ['afspadsering']], ['fri', 'Fridage', ['fridag', 'overenskomst_fridag']], ['kursus', 'Kursus og efteruddannelse', ['kursus', 'efteruddannelse']]];
+  function fraværDage(f) { const g = NORM.grund(f.dato); if (f.hel_dag) return g === 0 ? 0 : 1; return Math.min(1, (Number(f.minutter) || 0) / (g || 444)); }
+  function år() {
+    const s = new Set([TID.idag().slice(0, 4)]);
+    for (const r of [...DATA.aktive('Arbejdstid'), ...DATA.aktive('Fravær'), ...DATA.aktive('Genetillæg')]) if (r.dato) s.add(r.dato.slice(0, 4));
+    return [...s].sort().reverse();
+  }
+  function beregn(å) {
+    const fra = `${å}-01-01`, slutÅr = `${å}-12-31`, idag = TID.idag();
+    const til = slutÅr < idag ? slutÅr : NORM.saldoSlut();
+    const harNorm = DATA.aktive('Normtid').length > 0 || Object.keys(UGENORM.alle()).length > 0;
+    const md = Array.from({ length: 12 }, (_, i) => ({ md: i + 1, faktisk: 0, norm: 0, arbejdsdage: 0, weekend: 0, aften: 0, hellig: 0 }));
+    const uger = new Map();
+    const geneDage = new Set(DATA.aktive('Genetillæg').filter(g => ['1030', '1031', '1032'].includes(g.loenart) && GENE.gældende(g) > 0).map(g => g.dato));
+    for (let d = fra; d <= slutÅr; d = U.datoPlus(d, 1)) {
+      const x = NORM.dag(d), m = md[+d.slice(5, 7) - 1];
+      const tæl = d <= til;
+      const fak = x.faktisk, norm = tæl ? x.norm : 0;
+      m.faktisk += fak; m.norm += norm;
+      const arb = x.arbejde.length > 0;
+      if (arb) { m.arbejdsdage++; const w = U.ugedag(d); if (w >= 6) m.weekend++; if (geneDage.has(d)) m.aften++; if (x.helligdag && x.helligdag.type === 'helligdag') m.hellig++; }
+      const iu = U.isoUge(d), k = iu.aar + '-' + String(iu.uge).padStart(2, '0');
+      if (!uger.has(k)) uger.set(k, { uge: iu.uge, aar: iu.aar, fra: d, faktisk: 0, norm: 0 });
+      const u = uger.get(k); u.faktisk += fak; u.norm += norm;
+    }
+    // Timebalance ved hver uges slutning
+    const balance = [];
+    const s = NORM.startDato();
+    if (s && harNorm) {
+      let saldo = NORM.startSaldo();
+      for (let d = s; d <= til && d <= slutÅr; d = U.datoPlus(d, 1)) { const x = NORM.dag(d); saldo += x.faktisk - x.norm; if (d >= fra && (U.ugedag(d) === 7 || d === til)) balance.push({ dato: d, saldo }); }
+    }
+    const ugeListe = [...uger.values()].filter(u => u.aar === +å);
+    const ugerMedArbejde = ugeListe.filter(u => u.faktisk > 0);
+    // Genetillæg
+    const gl = DATA.aktive('Genetillæg').filter(g => g.dato >= fra && g.dato <= slutÅr);
+    const LA = ['1030', '1031', '1032', '1033'];
+    const glMd = Array.from({ length: 12 }, () => Object.fromEntries(LA.map(l => [l, 0])));
+    const glStatus = { ikke: 0, indberettet: 0, afregnet: 0 };
+    let glHellig = 0, beløb = 0, beløbMangler = false;
+    for (const g of gl) {
+      const v = GENE.gældende(g); if (!v) continue;
+      if (glMd[+g.dato.slice(5, 7) - 1][g.loenart] != null) glMd[+g.dato.slice(5, 7) - 1][g.loenart] += v;
+      if (g.status === 'indberettet') glStatus.indberettet += v; else if (g.status === 'afregnet') glStatus.afregnet += v; else glStatus.ikke += v;
+      if (g.helligdag_navn) glHellig += v;
+      const sats = satsFor(g.loenart, g.dato); if (sats == null) beløbMangler = true; else beløb += sats * v / 60;
+    }
+    const harSatser = DATA.aktive('Satser').length > 0;
+    // Konstitution
+    const ko = DATA.aktive('Konstitution').filter(k => k.start_dato >= fra && k.start_dato <= slutÅr);
+    const koStat = { perioder: ko.length, dage: ko.reduce((a, k) => a + (Number(k.antal_dage) || 0), 0), pr: { '1046': 0, '1047': 0 }, ikke: 0, indberettet: 0, afregnet: 0 };
+    for (const k of ko) { const st = KONST.status(k); const n = Number(k.antal_enheder) || 0; if (koStat.pr[k.loenart] != null) koStat.pr[k.loenart] += n; if (st === 'indberettet') koStat.indberettet += n; else if (st === 'afregnet') koStat.afregnet += n; else koStat.ikke += n; }
+    // Fravær
+    const fr = DATA.aktive('Fravær').filter(f => f.dato >= fra && f.dato <= slutÅr);
+    const frStat = Object.fromEntries([...GRUPPER.map(g => [g[0], 0]), ['andet', 0]]);
+    for (const f of fr) { const g = GRUPPER.find(g => g[2].includes(f.type)); frStat[g ? g[0] : 'andet'] += fraværDage(f); }
+    const sum = (a, k) => a.reduce((s, x) => s + x[k], 0);
+    return {
+      år: å, til, harNorm, md, uger: ugeListe, balance,
+      total: { faktisk: sum(md, 'faktisk'), norm: sum(md, 'norm'), arbejdsdage: sum(md, 'arbejdsdage'), weekend: sum(md, 'weekend'), aften: sum(md, 'aften'), hellig: sum(md, 'hellig'), gnsUge: ugerMedArbejde.length ? sum(ugerMedArbejde, 'faktisk') / ugerMedArbejde.length : 0 },
+      gene: { md: glMd, pr: Object.fromEntries(LA.map(l => [l, glMd.reduce((a, m) => a + m[l], 0)])), status: glStatus, hellig: glHellig, beløb: harSatser ? beløb : null, beløbMangler },
+      konst: koStat, fravær: frStat,
+    };
+  }
+  const t = min => Math.round(min / 60 * 100) / 100;
+  /** Statistikken som tabeller til eksport */
+  function tabeller(s) {
+    return [
+      { navn: 'Arbejdstid pr. måned', kolonner: ['Måned', 'Faktisk (timer)', 'Normtid (timer)', 'Forskel (timer)', 'Arbejdsdage', 'Weekenddage med arbejde', 'Dage med aftenarbejde', 'Arbejdsdage på helligdage'], rækker: [...s.md.map(m => [U.MAANEDER[m.md - 1], t(m.faktisk), t(m.norm), t(m.faktisk - m.norm), m.arbejdsdage, m.weekend, m.aften, m.hellig]), ['I alt', t(s.total.faktisk), t(s.total.norm), t(s.total.faktisk - s.total.norm), s.total.arbejdsdage, s.total.weekend, s.total.aften, s.total.hellig]] },
+      { navn: 'Arbejdstid pr. uge', kolonner: ['Uge', 'Fra', 'Faktisk (timer)', 'Normtid (timer)', 'Forskel (timer)'], rækker: s.uger.map(u => [u.uge, U.fmtDato(u.fra, 'tal'), t(u.faktisk), t(u.norm), t(u.faktisk - u.norm)]) },
+      { navn: 'Timebalance', kolonner: ['Dato', 'Saldo (timer)'], rækker: s.balance.map(b => [U.fmtDato(b.dato, 'tal'), t(b.saldo)]) },
+      { navn: 'Genetimer', kolonner: ['Måned', '1030', '1031', '1032', '1033', 'I alt'], rækker: [...s.gene.md.map((m, i) => [U.MAANEDER[i], t(m['1030']), t(m['1031']), t(m['1032']), t(m['1033']), t(m['1030'] + m['1031'] + m['1032'] + m['1033'])]), ['I alt', t(s.gene.pr['1030']), t(s.gene.pr['1031']), t(s.gene.pr['1032']), t(s.gene.pr['1033']), t(Object.values(s.gene.pr).reduce((a, b) => a + b, 0))], ['Ikke indberettet', t(s.gene.status.ikke)], ['Indberettet', t(s.gene.status.indberettet)], ['Afregnet', t(s.gene.status.afregnet)], ['På helligdage', t(s.gene.hellig)], ...(s.gene.beløb != null ? [['Estimeret beløb (kr.)', Math.round(s.gene.beløb * 100) / 100]] : [])] },
+      { navn: 'Konstitution', kolonner: ['Nøgletal', 'Antal'], rækker: [['Perioder', s.konst.perioder], ['Dage', s.konst.dage], ['Tillæg 1046', s.konst.pr['1046']], ['Tillæg 1047', s.konst.pr['1047']], ['Ikke indberettet', s.konst.ikke], ['Indberettet', s.konst.indberettet], ['Afregnet', s.konst.afregnet]] },
+      { navn: 'Fravær', kolonner: ['Type', 'Dage'], rækker: [...GRUPPER.map(g => [g[1], Math.round(s.fravær[g[0]] * 100) / 100]), ['Øvrigt fravær', Math.round(s.fravær.andet * 100) / 100]] },
+    ];
+  }
+  function csv(s) {
+    const celle = v => { if (v == null) return ''; if (typeof v === 'number') return String(v).replace('.', ','); let x = String(v); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return /[;"\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+    const linjer = [`Statistik ${s.år};Arbejdstid & Genetillæg;${U.fmtDato(TID.idag(), 'tal')}`];
+    for (const tb of tabeller(s)) { linjer.push('', tb.navn, tb.kolonner.map(celle).join(';')); for (const r of tb.rækker) linjer.push(r.map(celle).join(';')); }
+    return '﻿' + linjer.join('\r\n');
+  }
+  async function xlsx(s) {
+    return XLSX.skriv(tabeller(s).map(tb => ({ navn: tb.navn.slice(0, 31), kolonner: tb.kolonner.map((n, i) => ({ navn: n, type: tb.rækker.some(r => typeof r[i] === 'number') ? 'n' : 't' })), rækker: tb.rækker.map(r => tb.kolonner.map((_, i) => r[i] ?? null)) })), { titel: 'Statistik ' + s.år });
+  }
+  return { år, beregn, tabeller, csv, xlsx, GRUPPER };
+})();
+const STATVALG = { år: null };
+/** Enkle søjler i SVG. serier: [{navn, værdier, klasse}] */
+function søjler(etiketter, serier, { højde = 160, enhed = '' } = {}) {
+  const maks = Math.max(1, ...serier.flatMap(s => s.værdier.map(Math.abs)));
+  const n = etiketter.length, bredde = Math.max(320, n * (serier.length * 10 + 8)), gr = bredde / n, sb = Math.max(3, (gr - 6) / serier.length);
+  const bars = serier.map((s, si) => s.værdier.map((v, i) => { const h = Math.abs(v) / maks * (højde - 24); return `<rect x="${(i * gr + 3 + si * sb).toFixed(1)}" y="${(højde - 18 - h).toFixed(1)}" width="${(sb - 1).toFixed(1)}" height="${h.toFixed(1)}" class="${s.klasse}"><title>${U.esc(etiketter[i])} · ${U.esc(s.navn)}: ${U.fmtTal(v)}${enhed}</title></rect>`; }).join('')).join('');
+  const lbl = `<div class="akse-raekke" style="display:grid;grid-template-columns:repeat(${n},1fr)">${etiketter.map((e, i) => `<span>${(n <= 14 || i % Math.ceil(n / 14) === 0) ? U.esc(e) : ''}</span>`).join('')}</div>`;
+  return `<div class="graf" role="img" aria-label="${U.esc(serier.map(s => s.navn).join(' og '))}"><svg viewBox="0 0 ${bredde} ${højde - 18}" preserveAspectRatio="none" style="width:100%;height:${højde - 18}px;display:block">${bars}</svg>${lbl}
+    <div class="lille daempet raekke" style="gap:14px">${serier.map(s => `<span><i class="sw ${s.klasse}"></i>${U.esc(s.navn)}</span>`).join('')}</div></div>`;
+}
+function linje(punkter, { højde = 160 } = {}) {
+  if (punkter.length < 2) return '<p class="lille daempet">For få data til en graf.</p>';
+  const ys = punkter.map(p => p.y), mn = Math.min(0, ...ys), mx = Math.max(0, ...ys), sp = mx - mn || 1, b = 600;
+  const X = i => (i / (punkter.length - 1)) * (b - 20) + 10, Y = v => 10 + (mx - v) / sp * (højde - 30);
+  const d = punkter.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(p.y).toFixed(1)}`).join('');
+  return `<div class="graf" role="img" aria-label="Timebalance over tid"><svg viewBox="0 0 ${b} ${højde}" preserveAspectRatio="none" style="width:100%;height:${højde}px"><line x1="0" x2="${b}" y1="${Y(0)}" y2="${Y(0)}" class="nul"/><path d="${d}" class="streg" vector-effect="non-scaling-stroke"/>
+    </svg><div class="akse-raekke" style="display:flex;justify-content:space-between"><span>${U.esc(punkter[0].x)}</span><span>${U.esc(punkter[punkter.length - 1].x)}</span></div></div>`;
+}
+SKÆRM.statistik = () => {
+  const årListe = STAT.år();
+  const å = STATVALG.år && årListe.includes(STATVALG.år) ? STATVALG.år : årListe[0];
+  const s = STAT.beregn(å), T = m => U.fmtTimerDec(m), MK = U.MAANEDER.map(m => m.slice(0, 3));
+  const tal = (lbl, v, sub = '') => `<div class="kort nogletal"><div class="lbl">${lbl}</div><div class="tal" style="font-size:24px">${v}</div>${sub ? `<div class="lille daempet">${sub}</div>` : ''}</div>`;
+  return `
+  <div class="kort"><div class="raekke"><div class="felt" style="width:140px"><label for="st-aar">År</label><select id="st-aar">${årListe.map(a => `<option${a === å ? ' selected' : ''}>${a}</option>`).join('')}</select></div>
+    <span class="lille daempet" style="align-self:end">Til og med ${U.fmtDato(s.til, 'tal')}</span>
+    <span class="hoejre raekke" style="align-self:end"><button class="knap" data-h="st-csv">Eksportér CSV</button><button class="knap" data-h="st-xlsx">Eksportér Excel</button></span></div></div>
+  <h2 class="afsnit">Arbejdstid</h2>
+  <div class="gitter" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+    ${tal('Arbejdstid', U.fmtVarighed(s.total.faktisk), s.harNorm ? `normtid ${U.fmtVarighed(s.total.norm)}` : 'ingen normtid')}
+    ${tal('Forskel', U.fmtVarighed(s.total.faktisk - s.total.norm, true))}
+    ${tal('Gns. pr. uge', U.fmtVarighed(Math.round(s.total.gnsUge)), 'uger med arbejde')}
+    ${tal('Arbejdsdage', s.total.arbejdsdage)}
+    ${tal('Weekenddage', s.total.weekend, 'med arbejde')}
+    ${tal('Aftenarbejde', s.total.aften, 'dage med genetimer på hverdage')}
+    ${tal('Helligdage', s.total.hellig, 'med arbejde')}
+  </div>
+  <div class="kort"><h2>Pr. uge</h2>${søjler(s.uger.map(u => 'u' + u.uge), [{ navn: 'Faktisk', værdier: s.uger.map(u => u.faktisk / 60), klasse: 's1' }, ...(s.harNorm ? [{ navn: 'Normtid', værdier: s.uger.map(u => u.norm / 60), klasse: 's2' }] : [])], { enhed: ' t' })}</div>
+  <div class="gitter g2">
+    <div class="kort"><h2>Pr. måned</h2><div class="tabelboks"><table><thead><tr><th>Måned</th><th class="n">Faktisk</th><th class="n">Normtid</th><th class="n">Forskel</th><th class="n">Dage</th></tr></thead><tbody>${s.md.map(m => `<tr><td>${U.MAANEDER[m.md - 1]}</td><td class="n">${U.fmtVarighed(m.faktisk)}</td><td class="n">${U.fmtVarighed(m.norm)}</td><td class="n">${U.fmtVarighed(m.faktisk - m.norm, true)}</td><td class="n">${m.arbejdsdage}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="kort"><h2>Timebalance</h2>${s.harNorm ? linje(s.balance.map(b => ({ x: U.fmtDato(b.dato, 'tal'), y: b.saldo / 60 }))) + (s.balance.length ? `<p class="lille daempet" style="margin:6px 0 0">Saldo ${U.fmtDato(s.balance[s.balance.length - 1].dato, 'tal')}: <b>${U.fmtVarighed(s.balance[s.balance.length - 1].saldo, true)}</b></p>` : '') : '<p class="lille daempet">Angiv normtid for at se timebalancen.</p>'}</div>
+  </div>
+  <h2 class="afsnit">Genetillæg</h2>
+  <div class="gitter" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+    ${['1030', '1031', '1032', '1033'].map(l => tal(l, T(s.gene.pr[l]), LØNARTER[l])).join('')}
+    ${tal('Ikke indberettet', T(s.gene.status.ikke))}${tal('Indberettet', T(s.gene.status.indberettet))}${tal('Afregnet', T(s.gene.status.afregnet))}${tal('På helligdage', T(s.gene.hellig))}
+    ${s.gene.beløb != null ? tal('Estimeret beløb', kr(s.gene.beløb), s.gene.beløbMangler ? 'nogle lønarter mangler sats' : '') : ''}
+  </div>
+  <div class="kort"><h2>Genetimer pr. måned</h2>${søjler(MK, ['1030', '1031', '1032', '1033'].map((l, i) => ({ navn: l, værdier: s.gene.md.map(m => m[l] / 60), klasse: 's' + (i + 1) })), { enhed: ' t' })}</div>
+  <div class="gitter g2">
+    <div class="kort"><h2>Konstitution</h2><table><tbody>
+      <tr><td>Perioder</td><td class="n">${s.konst.perioder}</td></tr><tr><td>Dage</td><td class="n">${s.konst.dage}</td></tr>
+      <tr><td>1046 (3–4 dage)</td><td class="n">${s.konst.pr['1046']}</td></tr><tr><td>1047 (5 dage)</td><td class="n">${s.konst.pr['1047']}</td></tr>
+      <tr><td>Ikke indberettet</td><td class="n">${s.konst.ikke}</td></tr><tr><td>Indberettet</td><td class="n">${s.konst.indberettet}</td></tr><tr><td>Afregnet</td><td class="n">${s.konst.afregnet}</td></tr></tbody></table></div>
+    <div class="kort"><h2>Fravær</h2><table><tbody>${STAT.GRUPPER.map(g => `<tr><td>${g[1]}</td><td class="n">${U.fmtTal(s.fravær[g[0]])} dage</td></tr>`).join('')}<tr><td>Øvrigt fravær</td><td class="n">${U.fmtTal(s.fravær.andet)} dage</td></tr></tbody></table></div>
+  </div>`;
+};
+SKÆRM.efter_statistik = () => { const a = document.getElementById('st-aar'); if (a) a.onchange = () => { STATVALG.år = a.value; UI.tegn(); }; };
+HANDLINGER['st-csv'] = () => { const å = STATVALG.år || STAT.år()[0]; HENT.download(new TextEncoder().encode(STAT.csv(STAT.beregn(å))), `Statistik_${å}.csv`, 'text/csv;charset=utf-8'); };
+HANDLINGER['st-xlsx'] = async () => { const å = STATVALG.år || STAT.år()[0]; HENT.download(await STAT.xlsx(STAT.beregn(å)), `Statistik_${å}.xlsx`); };
+IKON.statistik = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>';
+SIDER.splice(SIDER.findIndex(s => s.id === 'import'), 0, { id: 'statistik', navn: 'Statistik', ikon: 'statistik' });
+(() => { const st = document.createElement('style'); st.textContent = `
+.graf svg rect.s1{fill:var(--accent)}.graf svg rect.s2{fill:#9fb3d1}.graf svg rect.s3{fill:#d97706}.graf svg rect.s4{fill:#15803d}
+.graf .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}.graf .sw.s1{background:var(--accent)}.graf .sw.s2{background:#9fb3d1}.graf .sw.s3{background:#d97706}.graf .sw.s4{background:#15803d}
+.graf svg .akse{font-size:10px;fill:var(--daempet)}.graf .akse-raekke{font-size:11px;color:var(--daempet);text-align:center;margin:2px 0 6px}.graf svg .nul{stroke:var(--linje);stroke-width:1}.graf svg .streg{fill:none;stroke:var(--accent);stroke-width:2}
+h2.afsnit{font-size:15px;margin:22px 0 10px}
+.springlink{position:absolute;left:-9999px;top:8px;z-index:100;background:var(--flade);color:var(--tekst);padding:8px 12px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.2)}.springlink:focus{left:8px}
+`; document.head.appendChild(st); })();
+
+/* ================================================================
+   INDSTILLINGER: Dropbox, lokal cache og dataeksport
+   ================================================================ */
+const indstillingerFase4b = SKÆRM.indstillinger, efterIndstillingerFase4b = SKÆRM.efter_indstillinger;
+SKÆRM.indstillinger = () => {
+  const sub = location.hash.split('/')[1] || '';
+  if (sub) return indstillingerFase4b();
+  setTimeout(async () => { const e = document.getElementById('dbx-status'); if (e) e.textContent = (await DROPBOX.loggetInd()) ? 'Logget ind' : 'Ikke logget ind'; }, 0);
+  const kort = `<div class="kort" id="dropbox"><h2>Dropbox</h2>
+    <p class="lille daempet" style="margin:0 0 10px">Ligger arbejdstidsfilen i din lokale Dropbox-mappe, behøver du ikke dette. Direkte integration bruges i browsere uden lokal filadgang. Login gemmes kun i denne browser, aldrig i arbejdstidsfilen.</p>
+    <table><tbody><tr><td>Status</td><td id="dbx-status">…</td></tr><tr><td>App key</td><td>${DROPBOX.appKey() ? '••••' + U.esc(DROPBOX.appKey().slice(-3)) : 'Ikke angivet'}</td></tr>${DATA.adapter?.dropbox ? `<tr><td>Åben fil</td><td class="mono">${U.esc(DATA.adapter.sti)}</td></tr>` : ''}</tbody></table>
+    <div class="raekke" style="margin-top:10px"><button class="knap" data-h="dbx-aabn">Vælg eller opret fil på Dropbox</button>${DATA.adapter?.dropbox ? '<button class="knap" data-h="dbx-backup">Tag backup på Dropbox nu</button>' : ''}<button class="knap" data-h="dbx-logud">Log ud af Dropbox</button>${DROPBOX.appKey() ? '<button class="knap fare" data-h="dbx-glem">Glem app key</button>' : ''}</div></div>
+  <div class="kort" id="data-cache"><h2>Dine data</h2>
+    <p class="lille daempet" style="margin:0 0 10px">Alle data ligger i arbejdstidsfilen. Browseren har kun en midlertidig kopi og backups.</p>
+    <div class="raekke"><button class="knap" data-h="eksport-alt">Eksportér alle data (Excel)</button><button class="knap fare" data-h="ryd-cache">Ryd appens lokale data i browseren</button></div>
+    <p class="lille daempet" style="margin:8px 0 0">At rydde browserens data sletter ikke arbejdstidsfilen. Ikke-gemte ændringer, backups i browseren, husket fil og Dropbox-login forsvinder.</p></div>`;
+  return indstillingerFase4b() + kort;
+};
+HANDLINGER['dbx-logud'] = async () => { await DROPBOX.logUd(); UI.besked('Du er logget ud af Dropbox på denne enhed.', 'ok'); UI.tegn(); };
+HANDLINGER['dbx-glem'] = async () => { if (!(await UI.bekræft('Glem app key', 'App key og Dropbox-login fjernes fra denne browser.', 'Glem', 'Annullér', true))) return; await DROPBOX.logUd(); DROPBOX.sætAppKey(null); UI.tegn(); };
+HANDLINGER['dbx-backup'] = async () => { const { bytes } = await DATA.tilBytes(); const m = await DBXFIL.backup(bytes, true); UI.besked('Backup gemt på Dropbox: ' + m.path_display, 'ok'); };
+HANDLINGER['eksport-alt'] = async () => { const { bytes } = await DATA.tilBytes(); const t = TID.dele(Date.now()); HENT.download(bytes, `Arbejdstid_eksport_${t.dato}_${t.tid.replace(':', '')}.xlsx`); };
+HANDLINGER['ryd-cache'] = async () => {
+  if (DATA.aendret) return UI.besked('Der er ændringer, som ikke er gemt i filen. Gem først.', 'advarsel');
+  if (!(await UI.bekræft('Ryd lokale data', 'Browserens kopi, backups i browseren, husket fil og Dropbox-login slettes. Arbejdstidsfilen røres ikke. Fortsæt?', 'Ryd lokale data', 'Annullér', true))) return;
+  await IDB.ryd().catch(() => { });
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('gs_')) localStorage.removeItem(k); sessionStorage.clear(); } catch (e) { }
+  if ('caches' in window) for (const k of await caches.keys()) if (k.startsWith('geneskema')) await caches.delete(k);
+  location.reload();
+};
+
+/* --- Lønbilag og backup på Dropbox --- */
+GS.gemLønbilagDropbox = async filer => {
+  const år = TID.idag().slice(0, 4), stier = [];
+  for (const f of filer) { const m = await DROPBOX.op(`/Indberetninger/${år}/${f.navn}`, f.bytes, { '.tag': 'add' }, true); f.navn = m.name; stier.push(m.path_display); }
+  return 'Dropbox:/Indberetninger/' + år;
+};
+
+/* --- PWA --- */
+GS.registrerPWA = () => {
+  if (TESTTILSTAND || !('serviceWorker' in navigator) || !(location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) return;
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) UI.besked('Der er en ny version af appen. Genindlæs siden for at bruge den.', 'info', { varig: true }); }); });
+  }).catch(e => console.warn('Service worker', e));
+};
+window.addEventListener('online', () => { UI.besked('Du er online igen.', 'ok'); if (DATA.aendret) GEM.gem(); });
+window.addEventListener('offline', () => UI.besked(DATA.adapter?.dropbox ? 'Du er offline. Ændringer gemmes i browseren og sendes til Dropbox, når du er online igen.' : 'Du er offline. Appen virker stadig, og lokale filer gemmes som normalt.', 'advarsel'));
+
+
+/* ================================================================
+   ARBEJDSTID PR. UGENUMMER
+   ================================================================ */
+const arbejdstidFase5 = SKÆRM.arbejdstid;
+SKÆRM.arbejdstid = () => arbejdstidFase5().replace('data-v="dage">Dage med normtid</button>', `data-v="dage">Dage med normtid</button><button class="knap lille${LISTE.visning === 'uger' ? ' primaer' : ''}" data-h="liste-visning" data-v="uger">Pr. uge</button>`);
+const efterArbejdstidFase5 = SKÆRM.efter_arbejdstid;
+SKÆRM.efter_arbejdstid = () => { efterArbejdstidFase5(); if (LISTE.visning === 'uger') tegnUger(); };
+const tegnListeFase5 = tegnListe;
+tegnListe = function () { if (LISTE.visning === 'uger') return tegnUger(); return tegnListeFase5(); };
+/** Grupperer de filtrerede registreringer pr. ISO-uge */
+function ugeGrupper(rækker) {
+  const m = new Map();
+  for (const r of rækker) {
+    const mandag = U.mandag(r.dato), iu = U.isoUge(r.dato);
+    if (!m.has(mandag)) m.set(mandag, { mandag, uge: iu.uge, aar: iu.aar, faktisk: 0, antal: 0, periodesummer: 0 });
+    const g = m.get(mandag); g.faktisk += REG.effektiv(r); g.antal++; if (!r.start_tid && r.slut_dato && r.slut_dato > r.dato) g.periodesummer++;
+  }
+  const slut = NORM.saldoSlut();
+  for (const g of m.values()) {
+    const til = U.datoPlus(g.mandag, 6) < slut ? U.datoPlus(g.mandag, 6) : slut;
+    const p = til >= g.mandag ? NORM.periode(g.mandag, til) : { norm: 0, diff: 0 };
+    g.norm = p.norm; g.diff = p.diff;
+  }
+  return [...m.values()].sort((a, b) => (a.mandag < b.mandag ? 1 : -1) * (LISTE.sort === 'dato' && LISTE.retning === 1 ? -1 : 1));
+}
+function tegnUger() {
+  const boks = document.getElementById('liste-tabel'); if (!boks) return;
+  const mb = document.getElementById('massebar'); if (mb) mb.innerHTML = '';
+  const g = ugeGrupper(listeRækker());
+  if (!g.length) { boks.innerHTML = tom('Ingen registreringer i perioden.'); return; }
+  const sum = k => g.reduce((s, x) => s + x[k], 0);
+  boks.innerHTML = `<div class="tabelboks"><table><thead><tr><th>Uge</th><th>Periode</th><th class="n">Arbejdstid</th><th class="n">Normtid</th><th class="n">Forskel</th><th class="n">Registreringer</th><th></th></tr></thead><tbody>
+    ${g.map(x => `<tr><td><b>Uge ${x.uge}</b> <span class="daempet">${x.aar}</span></td><td>${U.fmtDato(x.mandag, 'tal')}–${U.fmtDato(U.datoPlus(x.mandag, 6), 'tal')}</td><td class="n">${U.fmtVarighed(x.faktisk)}</td><td class="n">${U.fmtVarighed(x.norm)}</td><td class="n">${U.fmtVarighed(x.diff, true)}</td><td class="n">${x.antal}${x.periodesummer ? ' <span class="maerke m-graa">ugesum</span>' : ''}</td><td class="n"><button class="knap lille" data-h="vis-uge" data-dato="${x.mandag}">Vis</button></td></tr>`).join('')}
+    </tbody><tfoot><tr><th colspan="2">${g.length} uger</th><th class="n">${U.fmtVarighed(sum('faktisk'))}</th><th class="n">${U.fmtVarighed(sum('norm'))}</th><th class="n">${U.fmtVarighed(sum('diff'), true)}</th><th class="n">${sum('antal')}</th><th></th></tr></tfoot></table></div>
+    <p class="lille daempet" style="margin:8px 0 0">Ugerne følger ISO 8601 (mandag–søndag). Normtid og forskel tæller til og med i dag og omfatter alt i ugen, også fravær. Historiske ugesummer kan importeres med en kolonne med ugenummer under Import.</p>`;
+}
+HANDLINGER['vis-uge'] = el => { LISTE.periode = 'selv'; LISTE.fra = el.dataset.dato; LISTE.til = U.datoPlus(el.dataset.dato, 6); LISTE.visning = 'reg'; UI.tegn(); };
+
 /* ================================================================
    OPSTART
    ================================================================ */
@@ -4758,10 +5275,14 @@ GS.start = async function start() {
   document.addEventListener('keydown', e => { if (e.key === 'n' && (e.altKey) && DATA.åben()) { e.preventDefault(); PANEL.åbn(); } });
   UI.tegn();
   if (TESTTILSTAND) return;
+  GS.registrerPWA();
+  try { await DROPBOX.vedRetur(); } catch (e) { UI.besked(e.message, 'fejl'); }
   try {
     const h = await FIL.seneste();
     if (h && await new LokalFilAdapter(h).tilladelse(false)) await FIL.åbnHandle(h, false);
   } catch (e) { console.warn(e); UI.besked('Den seneste arbejdstidsfil kunne ikke åbnes automatisk: ' + e.message, 'advarsel'); }
+  try { if (!DATA.åben() && DROPBOX.sidste() && await DROPBOX.loggetInd() && navigator.onLine !== false) await DBXFIL.åbn(DROPBOX.sidste()); }
+  catch (e) { console.warn(e); UI.besked('Den seneste Dropbox-fil kunne ikke åbnes automatisk: ' + e.message, 'advarsel'); }
   UI.tegn();
 };
 

@@ -2,7 +2,7 @@
 
 Personlig webapp til arbejdstidsregistrering, timebalance, genetillæg og konstitutionstillæg. Appen udfylder den officielle lønbilagsskabelon `Genetillaeg-skabelon.xlsx` uden at ændre dens form eller funktion. Alle data ligger i én Excel-fil, `Arbejdstid.xlsx`, lokalt eller i en Dropbox-mappe.
 
-**Status: fase 4 (lønbilag) er færdig.** Fase 5 (gennemgang, robusthed og afsluttende test) er næste.
+**Status: fase 5 (Dropbox og finish) er færdig.** Fase 6 (fuld test, manuelle Excel-tests og deploymentvejledning) er næste.
 
 Appen ligger på https://roberthendel-dk.github.io/geneskema/ (brug Chrome eller Edge for at gemme direkte i filen).
 
@@ -24,6 +24,10 @@ Appen ligger på https://roberthendel-dk.github.io/geneskema/ (brug Chrome eller
 - Beregne genetillæg automatisk (1030, 1031, 1032, 1033) ud fra versionerede regler, du selv godkender: hverdagsintervaller fra lønbilagsskabelonen, weekendens grænser, morgentimer, helligdage, afrunding og frist.
 - Vise genetillæg med status, frister i farver, estimerede beløb (hvis du angiver satser) og helligdage som særskilt kategori. Du kan korrigere eller fravælge et tillæg og tilføje et manuelt. Den beregnede værdi bevares altid.
 - Registrere konstitutionsperioder med forslag fra markerede dage og foreslået lønart (1046/1047). Antallet godkender du selv.
+- Gemme direkte på Dropbox (valgfrit) i browsere uden lokal filadgang, fx Safari og iPhone: log ind, vælg eller opret fil, automatisk lagring med Dropbox' revision, fletning af ændringer fra andre enheder, lønbilag i `Indberetninger/<år>/`, daglig backup i `Backup/` og advarsel om Dropbox-konfliktkopier.
+- Vise statistik pr. år for arbejdstid, timebalance, genetimer, konstitution og fravær med enkle grafer og eksport som CSV eller Excel.
+- Vise arbejdstiden grupperet pr. ugenummer og importere historik med ugenummer (fx "Uge 23 2024" eller en kolonne med uge og en med år) som ugesummer.
+- Installeres som app (PWA) og bruges offline.
 - Vise feriesaldo: optjent ferie pr. ferieår, holdt og planlagt ferie, frister og feriefridage.
 - Ændre normtiden for en enkelt uge uden at ændre de øvrige uger.
 - Oprette lønbilag i den officielle skabelon med forhåndsvisning af rækker, aflæsningsområde, kontrolliste og filnavn. Rækker, som skabelonens formler ikke kan regne korrekt (fx morgenvagter og minuttal uden for kvarterer), blokeres med forklaring. Over 16 hverdags- eller 10 weekendrækker deles i flere bilag.
@@ -61,6 +65,17 @@ Brug Chrome eller Edge på en computer for at gemme direkte i filen. Safari og F
 | `mockups/` | Skærmskitser fra fase 0 |
 | `tools/genberegn.py` | Udfylder skabelonen og genberegner den med LibreOffice |
 
+## Dropbox (valgfrit)
+
+Ligger arbejdstidsfilen i den lokale Dropbox-mappe på en computer med Chrome eller Edge, er der intet at sætte op. Direkte integration kræver en gratis Dropbox-app:
+
+1. Gå til dropbox.com/developers/apps og vælg Create app → Scoped access → App folder.
+2. Under Permissions: slå `files.content.read` og `files.content.write` til.
+3. Under Settings → OAuth 2 → Redirect URIs: tilføj `https://roberthendel-dk.github.io/geneskema/`.
+4. Kopiér App key ind i appen (Log ind på Dropbox). App secret bruges ikke.
+
+Login gemmes kun i browseren, aldrig i arbejdstidsfilen.
+
 ## Kendte begrænsninger
 
 - Uden File System Access API (Safari, Firefox, iPhone) gemmes ændringer som download, ikke i den oprindelige fil.
@@ -73,6 +88,7 @@ Brug Chrome eller Edge på en computer for at gemme direkte i filen. Safari og F
 
 ## Versionshistorik
 
+- 15.12.2026 – Fase 5: direkte Dropbox-integration, statistik med eksport, arbejdstid pr. ugenummer og import af ugenumre, PWA/offline, spring-til-indhold og eksport/rydning af lokale data. 128 automatiske tests.
 - 15.12.2026 – Svar på B1–B10 lagt ind som godkendte regler, normtid for enkelte uger og feriesaldo. 119 automatiske tests.
 - 15.12.2026 – Fase 4: lønbilag i den officielle skabelon (indlejret og kontrolleret med SHA-256), valg af genberegning (B3), opdeling i flere bilag, filkontrol, indberetningsmappe, historik, statusforløb og e-mailudkast. 114 automatiske tests, og eksporterede bilag er genberegnet i LibreOffice med samme resultat som appen.
 - 14.12.2026 – Fase 3: beregningsmotor, genetillægsregler, genetillægsoversigt, korrektioner, satser og konstitutionsmodul. 99 automatiske tests.

@@ -538,7 +538,7 @@ function definer(W) {
   t('Ugesummer (start- og slutdato + samlet arbejdstid) bliver periodesummer', async () => {
     await åbnMock(await nyModelBytes());
     const tl = await IMPORT.læsBytes(await hentX('ugesummer.xlsx'), 'ugesummer.xlsx');
-    ens(tl.match, ['start_dato', 'slut_dato', '', '', '', '', '', 'varighed', ''], 'Pauseregelbrud må ikke blive til pause');
+    ens(tl.match, ['start_dato', 'slut_dato', 'uge', 'aar', '', '', '', 'varighed', ''], 'Pauseregelbrud må ikke blive til pause');
     const { rækker } = IMPORT.byg(tl);
     ens(rækker.map(x => x.status), ['ny', 'ny', 'ny']);
     ens([rækker[0].arbejde.dato, rækker[0].arbejde.slut_dato, rækker[0].arbejde.varighed_min], ['2026-12-07', '2026-12-13', 2460]);
@@ -858,6 +858,125 @@ function definer(W) {
     DATA.opret('Fravær', { dato: '2027-01-04', type: 'feriefridag', hel_dag: true });
     const st = FERIE.status('2026-12-15'); ens([st.feriefridage.tildelt, st.feriefridage.afholdt, st.feriefridage.rest, st.feriefridage.efterPlanlagt], [5, 1, 4, 3]);
     await ventGemt();
+  });
+
+  /* ---------------- FASE 5 ---------------- */
+  g('Ugenumre');
+  t('Ugenumre læses i flere skrivemåder', () => {
+    const { IMPORT } = W.GS;
+    ens(['Uge 23 2024', '24/2024', '2024-W25', '2024 26', 'uge 1 i 2026', '53'].map(v => IMPORT.ugeFra(v, '2026').mandag), ['2024-06-03', '2024-06-10', '2024-06-17', '2024-06-24', '2025-12-29', '2026-12-28']);
+    sand(IMPORT.ugeFra('53', '2025').fejl.includes('findes ikke')); sand(IMPORT.ugeFra('26', '').fejl.includes('Året mangler'));
+    ens(U.isoUgeMandag(2027, 1), '2027-01-04');
+  });
+  t('Import af historik pr. ugenummer giver ugesummer', async () => {
+    const { IMPORT } = W.GS;
+    await åbnMock(await nyModelBytes());
+    const tl = await IMPORT.læsBytes(await hent('ugenumre.csv'), 'ugenumre.csv');
+    ens(tl.match.slice(0, 2), ['uge', 'varighed']);
+    let b = IMPORT.byg(tl);
+    ens(b.rækker.map(x => x.status), ['ny', 'ny', 'ny', 'fejl']);
+    tl.standard.aar = '2024'; b = IMPORT.byg(tl);
+    ens(b.rækker.map(x => [x.arbejde?.dato, x.arbejde?.slut_dato, x.arbejde?.varighed_min]), [['2024-06-03', '2024-06-09', 2460], ['2024-06-10', '2024-06-16', 2250], ['2024-06-17', '2024-06-23', 2355], ['2024-06-24', '2024-06-30', 2400]]);
+    await IMPORT.udfør(tl);
+    NORM.sætRegel('2024-01-01', { 1: 444, 2: 444, 3: 444, 4: 444, 5: 444, 6: 0, 7: 0 });
+    W.GS.LISTE.periode = 'alle';
+    const gr = W.ugeGrupper(W.listeRækker());
+    ens(gr.map(x => [x.uge, x.faktisk, x.diff]), [[26, 2400, 180], [25, 2355, 135], [24, 2250, 30], [23, 2460, 240]]);
+    await ventGemt();
+  });
+
+  g('Dropbox (med simuleret Dropbox)');
+  const lavDropbox = () => {
+    const filer = new Map(); let rev = 0, kald = [];
+    const svar = (status, body, hoveder = {}) => new Response(ArrayBuffer.isView(body) ? body : JSON.stringify(body), { status, headers: hoveder });
+    const f = async (url, init) => {
+      const ep = url.replace(/^https:\/\/[^/]+/, ''); kald.push(ep);
+      const arg = init.headers['Dropbox-API-Arg'] ? JSON.parse(init.headers['Dropbox-API-Arg']) : (init.body && typeof init.body === 'string' && init.body !== 'null' ? JSON.parse(init.body) : null);
+      if (ep === '/oauth2/token') return svar(200, { access_token: 'a', expires_in: 14400 });
+      if (!/^Bearer /.test(init.headers.Authorization || '')) return svar(401, {});
+      if (ep === '/2/files/get_metadata') { const x = filer.get(arg.path.toLowerCase()); return x ? svar(200, x.meta) : svar(409, { error_summary: 'path/not_found/' }); }
+      if (ep === '/2/files/download') { const x = filer.get(arg.path.toLowerCase()); return x ? svar(200, x.bytes, { 'Dropbox-API-Result': JSON.stringify(x.meta) }) : svar(409, { error_summary: 'path/not_found/' }); }
+      if (ep === '/2/files/upload') {
+        let sti = arg.path; const eks = filer.get(sti.toLowerCase());
+        if (arg.mode['.tag'] === 'update' && eks && eks.meta.rev !== arg.mode.update) return svar(409, { error_summary: 'path/conflict/file/' });
+        if (arg.mode['.tag'] === 'add' && eks) { if (!arg.autorename) return svar(409, { error_summary: 'path/conflict/file/' }); sti = sti.replace(/\.xlsx$/, ' (1).xlsx'); }
+        const bytes = new Uint8Array(init.body); const meta = { name: sti.split('/').pop(), path_display: sti, path_lower: sti.toLowerCase(), rev: 'r' + (++rev), size: bytes.length, '.tag': 'file', server_modified: '2026-12-15T10:00:00Z' };
+        filer.set(sti.toLowerCase(), { bytes, meta }); return svar(200, meta);
+      }
+      if (ep === '/2/files/list_folder') return svar(200, { entries: [...filer.values()].map(x => x.meta).filter(m => m.path_lower.startsWith((arg.path || '').toLowerCase() + '/')), has_more: false });
+      return svar(400, {});
+    };
+    W.GS.DROPBOX._test.sætHent(f); W.GS.DROPBOX._test.sætAdgang({ token: 't', udløb: Date.now() + 1e6 });
+    return { filer, kald: () => kald, ekstern(sti, bytes) { const x = filer.get(sti.toLowerCase()); x.bytes = bytes; x.meta = { ...x.meta, rev: 'r' + (++rev), size: bytes.length }; } };
+  };
+  t('Argumenter til Dropbox er ren ASCII', () => { ens(W.GS.DROPBOX.argHoved({ path: '/Genetillæg.xlsx' }), '{"path":"/Genetill\\u00e6g.xlsx"}'); });
+  t('Opret, gem med rev og flet ændringer fra en anden enhed', async () => {
+    const dbx = lavDropbox();
+    await IDB.ryd();
+    await W.GS.DBXFIL.opret('/Arbejdstid.xlsx', { navn: 'Test', medarbejdernummer: '1234' });
+    sand(DATA.adapter.dropbox); ens(DATA.adapter.rev, 'r1');
+    DATA.opret('Arbejdstid', arb('2026-12-14', '09:00', '17:00')); await ventGemt();
+    ens(DATA.adapter.rev, 'r2');
+    // Anden enhed tilføjer en registrering
+    const andenBytes = await (async () => { const m = await MODEL.fraRå(await XLSX.læs(dbx.filer.get('/arbejdstid.xlsx').bytes)); m.tabeller.Arbejdstid.push({ ...arb('2026-12-15', '10:00', '12:00'), id: U.id('arb'), oprettet: TID.nuISO(), ændret: TID.nuISO(), slettet: null }); const gemt = { t: DATA.tabeller, m: DATA.meta }; DATA.tabeller = m.tabeller; DATA.meta = m.meta; const { bytes } = await DATA.tilBytes(); DATA.tabeller = gemt.t; DATA.meta = gemt.m; return bytes; })();
+    dbx.ekstern('/Arbejdstid.xlsx', andenBytes);
+    DATA.opret('Arbejdstid', arb('2026-12-16', '09:00', '15:00')); await ventGemt();
+    ens(DATA.aktive('Arbejdstid').map(r => r.dato).sort(), ['2026-12-14', '2026-12-15', '2026-12-16']);
+    const igen = await MODEL.fraRå(await XLSX.læs(dbx.filer.get('/arbejdstid.xlsx').bytes));
+    ens(igen.tabeller.Arbejdstid.length, 3, 'filen på Dropbox har begge ændringer');
+    let fejl = null; try { await W.GS.DBXFIL.opret('/Arbejdstid.xlsx', { navn: 'X' }); } catch (e) { fejl = e.message; }
+    sand(fejl && fejl.includes('findes allerede'), fejl);
+  });
+  t('Konflikt ved samtidig skrivning håndteres ved at hente og prøve igen', async () => {
+    const dbx = lavDropbox();
+    await IDB.ryd();
+    await W.GS.DBXFIL.opret('/Arbejdstid.xlsx', { navn: 'Test', medarbejdernummer: '1234' });
+    const a = DATA.adapter; const st = a.status.bind(a);
+    let snyd = true; a.status = async () => { if (snyd) { snyd = false; return { lastModified: DATA.filMeta.lastModified, size: DATA.filMeta.size }; } return st(); };
+    dbx.ekstern('/Arbejdstid.xlsx', dbx.filer.get('/arbejdstid.xlsx').bytes.slice());
+    DATA.opret('Arbejdstid', arb('2026-12-14', '09:00', '17:00')); await ventGemt(); await vent(100); await ventGemt();
+    sand(!DATA.aendret, 'gemt efter genforsøg'); sand(dbx.kald().filter(k => k === '/2/files/upload').length >= 3);
+  });
+  t('Lønbilag gemmes på Dropbox i Indberetninger/år og kan hentes igen', async () => {
+    const dbx = lavDropbox(); await IDB.ryd();
+    await W.GS.DBXFIL.opret('/Arbejdstid.xlsx', { navn: 'Test Testesen', medarbejdernummer: '1234' });
+    REGLER.gem(STD(), '2000-01-01'); DATA.opret('Arbejdstid', arb('2026-12-14', '17:00', '19:00')); GENE.synk();
+    const res = await LØNBILAG.eksportér(LØNBILAG.byg(), { b3: 'c' });
+    ens(res.placering, 'Dropbox:/Indberetninger/' + TID.idag().slice(0, 4));
+    sand(dbx.filer.has(('/Indberetninger/' + TID.idag().slice(0, 4) + '/' + res.filer[0].navn).toLowerCase()));
+    const m = await W.GS.DBXFIL.backup(res.filer[0].bytes, true); sand(m.path_display.startsWith('/Backup/Arbejdstid_backup_'));
+    await ventGemt();
+  });
+  t('Konfliktkopier fra Dropbox genkendes', async () => {
+    const dbx = lavDropbox(); await IDB.ryd();
+    await W.GS.DBXFIL.opret('/Arbejdstid.xlsx', { navn: 'T' });
+    await W.GS.DROPBOX.op("/Arbejdstid (Roberts MacBook's conflicted copy 2026-12-15).xlsx", new Uint8Array([1]));
+    const k = await W.GS.DBXFIL.tjekKonfliktkopier('/Arbejdstid.xlsx'); ens(k.length, 1);
+    await ventGemt(); await åbnMock(await nyModelBytes()); W.GS.DROPBOX._test.sætHent((...a) => fetch(...a)); W.GS.DROPBOX._test.sætAdgang(null);
+  });
+
+  g('Statistik');
+  t('Arbejdstid, genetimer, konstitution og fravær for et år', async () => {
+    await medRegler(); const { STAT } = W.GS;
+    NORM.sætRegel('2026-01-01', { 1: 444, 2: 444, 3: 444, 4: 444, 5: 444, 6: 0, 7: 0 });
+    DATA.opret('Arbejdstid', arb('2026-12-14', '12:00', '21:30')); DATA.opret('Arbejdstid', arb('2026-12-12', '10:00', '14:00')); DATA.opret('Arbejdstid', arb('2026-12-25', '09:00', '12:00'));
+    DATA.opret('Fravær', { dato: '2026-12-15', type: 'sygdom', hel_dag: true }); DATA.opret('Fravær', { dato: '2026-12-16', type: 'ferie', hel_dag: false, minutter: 222 });
+    DATA.opret('Konstitution', { start_dato: '2026-12-07', slut_dato: '2026-12-09', antal_dage: 3, loenart: '1046', antal_enheder: 3, godkendt: TID.nuISO(), status: 'klar' });
+    GENE.synk();
+    const s = STAT.beregn('2026');
+    ens([s.md[11].arbejdsdage, s.md[11].weekend, s.md[11].aften, s.md[11].hellig], [3, 1, 1, 1]);
+    ens(s.gene.pr, { '1030': 60, '1031': 60, '1032': 90, '1033': 420 });
+    ens([s.konst.perioder, s.konst.pr['1046'], s.konst.ikke], [1, 3, 3]);
+    ens([s.fravær.syg, s.fravær.ferie], [1, 0.5]);
+    const c = STAT.csv(s); sand(c.includes('Arbejdstid pr. måned') && c.includes('december;'));
+    const x = await STAT.xlsx(s); const ark = (await XLSX.læs(x)).ark; ens(ark.map(a => a.navn).slice(0, 2), ['Arbejdstid pr. måned', 'Arbejdstid pr. uge']);
+    await ventGemt();
+  });
+
+  g('Offline og installation');
+  t('Manifest, ikoner og service worker findes', async () => {
+    const m = await (await fetch('manifest.webmanifest')).json(); ens(m.lang, 'da'); sand(m.icons.length >= 3);
+    for (const f of ['sw.js', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png']) ens((await fetch(f)).status, 200, f);
   });
 }
 

@@ -119,6 +119,25 @@ Ikke gennemført: åbning i Microsoft Excel (ikke tilgængelig i testmiljøet) o
 
 119 automatiske tests er bestået. Nye tests: valgene lægges ind én gang og overskriver ikke egne valg; weekend, juledag og morgentimer efter valgene; afrunding til nærmeste kvarter i tillæg og lønbilag; normtid for en enkelt uge; feriesaldo med løbende optjening, delvise dage, planlagt ferie og frist; feriefridage.
 
+## Fase 5 – Dropbox og finish
+
+128 automatiske tests er bestået. Nye tests:
+
+| Test | Resultat |
+|---|---|
+| Ugenumre læses i seks skrivemåder, ugyldige uger og manglende år afvises | Bestået |
+| Import af historik pr. ugenummer giver ugesummer, og visningen pr. uge viser arbejdstid og forskel | Bestået |
+| Dropbox-argumenter er ren ASCII (æ, ø, å i filnavne) | Bestået |
+| Dropbox (simuleret): opret, gem med revision, flet ændringer fra anden enhed, afvis eksisterende filnavn | Bestået |
+| Dropbox: samtidig skrivning giver konflikt, appen henter og prøver igen | Bestået |
+| Dropbox: lønbilag i Indberetninger/år og backup i Backup | Bestået |
+| Dropbox-konfliktkopier genkendes | Bestået |
+| Statistik for et år: arbejdsdage, weekend, aften, helligdage, genetimer pr. lønart, konstitution, fravær, CSV og Excel | Bestået |
+| Manifest, ikoner og service worker | Bestået |
+| Gennemklik: velkomst, statistik, visning pr. uge, indstillinger, mobil, tastaturnavigation (spring til indhold) uden fejl | Bestået |
+
+Ikke gennemført: login på en rigtig Dropbox-konto (kræver din app key og netværk, som testmiljøet ikke har) og installation som app på en telefon.
+
 ### Sådan køres testene
 
 ```
