@@ -903,7 +903,13 @@ function definer(W) {
         const bytes = new Uint8Array(init.body); const meta = { name: sti.split('/').pop(), path_display: sti, path_lower: sti.toLowerCase(), rev: 'r' + (++rev), size: bytes.length, '.tag': 'file', server_modified: '2026-12-15T10:00:00Z' };
         filer.set(sti.toLowerCase(), { bytes, meta }); return svar(200, meta);
       }
-      if (ep === '/2/files/list_folder') return svar(200, { entries: [...filer.values()].map(x => x.meta).filter(m => m.path_lower.startsWith((arg.path || '').toLowerCase() + '/')), has_more: false });
+      if (ep === '/2/files/list_folder') {
+        const rod = (arg.path || '').toLowerCase() + '/', alle = [...filer.values()].map(x => x.meta).filter(m => m.path_lower.startsWith(rod));
+        if (arg.recursive) return svar(200, { entries: alle, has_more: false });
+        const ud = new Map();
+        for (const m of alle) { const rest = m.path_display.slice(rod.length), i = rest.indexOf('/'); if (i < 0) ud.set(m.path_lower, m); else { const n = rest.slice(0, i), pd = (arg.path || '') + '/' + n; ud.set(pd.toLowerCase(), { '.tag': 'folder', name: n, path_display: pd, path_lower: pd.toLowerCase() }); } }
+        return svar(200, { entries: [...ud.values()], has_more: false });
+      }
       return svar(400, {});
     };
     W.GS.DROPBOX._test.sætHent(f); W.GS.DROPBOX._test.sætAdgang({ token: 't', udløb: Date.now() + 1e6 });
@@ -943,8 +949,16 @@ function definer(W) {
     REGLER.gem(STD(), '2000-01-01'); DATA.opret('Arbejdstid', arb('2026-12-14', '17:00', '19:00')); GENE.synk();
     const res = await LØNBILAG.eksportér(LØNBILAG.byg(), { b3: 'c' });
     ens(res.placering, 'Dropbox:/Indberetninger/' + TID.idag().slice(0, 4));
+    // Fil i en undermappe: lønbilag og backup lægges ved siden af filen
+    await W.GS.DBXFIL.opret('/Arbejdstid/Arbejdstid.xlsx', { navn: 'Test Testesen', medarbejdernummer: '1234' });
+    REGLER.gem(STD(), '2000-01-01'); DATA.opret('Arbejdstid', arb('2026-12-15', '17:00', '19:00')); GENE.synk();
+    const res2 = await LØNBILAG.eksportér(LØNBILAG.byg(), { b3: 'c' });
+    ens(res2.placering, 'Dropbox:/Arbejdstid/Indberetninger/' + TID.idag().slice(0, 4));
+    const m2 = await W.GS.DBXFIL.backup(res2.filer[0].bytes, true); sand(m2.path_display.startsWith('/Arbejdstid/Backup/'), m2.path_display);
+    const rod = await W.GS.DROPBOX.liste('', false); ens(rod.filter(x => x['.tag'] === 'folder').map(x => x.name).sort(), ['Arbejdstid', 'Indberetninger']);
+    ens((await W.GS.DROPBOX.liste('/Arbejdstid', false)).map(x => x.name).sort(), ['Arbejdstid.xlsx', 'Backup', 'Indberetninger']);
     sand(dbx.filer.has(('/Indberetninger/' + TID.idag().slice(0, 4) + '/' + res.filer[0].navn).toLowerCase()));
-    const m = await W.GS.DBXFIL.backup(res.filer[0].bytes, true); sand(m.path_display.startsWith('/Backup/Arbejdstid_backup_'));
+    const m = await W.GS.DBXFIL.backup(res.filer[0].bytes, true, '/Arbejdstid.xlsx'); sand(m.path_display.startsWith('/Backup/Arbejdstid_backup_'));
     await ventGemt();
   });
   t('Konfliktkopier fra Dropbox genkendes', async () => {

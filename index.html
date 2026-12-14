@@ -233,7 +233,7 @@ tr.idag-raekke td{background:var(--accent-lys)}
    GRUNDLAG
    ================================================================ */
 const GS = window.GS = {};
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.0.2';
 const SKEMA_VERSION = 3;
 const TESTTILSTAND = /[?&]test\b/.test(location.search);
 GS.APP_VERSION = APP_VERSION; GS.SKEMA_VERSION = SKEMA_VERSION;
@@ -4890,10 +4890,12 @@ const DROPBOX = GS.DROPBOX = (() => {
     const r = await kald(`${INDHOLD}/2/files/upload`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': argHoved({ path: sti, mode, autorename, mute: true, strict_conflict: false }) }, body: bytes });
     return r.json();
   }
-  async function liste(sti = '', rekursiv = true) {
-    let j = await rpc('files/list_folder', { path: sti, recursive: rekursiv, include_deleted: false });
+  /** Indholdet af en mappe. maks begrænser antallet, så en stor Dropbox ikke læses igennem */
+  async function liste(sti = '', rekursiv = false, maks = 5000) {
+    let j = await rpc('files/list_folder', { path: sti, recursive: rekursiv, include_deleted: false, limit: 1000 });
     const ud = [...j.entries];
-    while (j.has_more) { j = await rpc('files/list_folder/continue', { cursor: j.cursor }); ud.push(...j.entries); }
+    while (j.has_more && ud.length < maks) { j = await rpc('files/list_folder/continue', { cursor: j.cursor }); ud.push(...j.entries); }
+    if (j.has_more) ud.afkortet = true;
     return ud;
   }
   async function logUd() {
@@ -4926,7 +4928,7 @@ const DBXFIL = GS.DBXFIL = {
     const { bytes, meta } = await a.laes();
     await FIL.åbnBytes(bytes, a, meta);
     DROPBOX.sætSidste(sti);
-    DBXFIL.backup(bytes).catch(e => console.warn('Dropbox-backup', e));
+    DBXFIL.backup(bytes, false, sti).catch(e => console.warn('Dropbox-backup', e));
     DBXFIL.tjekKonfliktkopier(sti).catch(() => { });
   },
   async opret(sti, profil) {
@@ -4943,12 +4945,12 @@ const DBXFIL = GS.DBXFIL = {
     DATA.udsend('indlæst');
   },
   /** Én backup pr. dag i /Backup */
-  async backup(bytes, tving = false) {
+  async backup(bytes, tving = false, sti = DATA.adapter?.sti || '') {
     const idag = TID.idag();
     let sidst = null; try { sidst = localStorage.getItem('gs_dbx_backup'); } catch (e) { }
     if (!tving && sidst === idag) return null;
     const t = TID.dele(Date.now());
-    const navn = `/Backup/Arbejdstid_backup_${t.dato}_${t.tid.replace(':', '')}.xlsx`;
+    const navn = `${sti.slice(0, sti.lastIndexOf('/'))}/Backup/Arbejdstid_backup_${t.dato}_${t.tid.replace(':', '')}.xlsx`;
     const m = await DROPBOX.op(navn, bytes, { '.tag': 'add' }, true);
     try { localStorage.setItem('gs_dbx_backup', idag); } catch (e) { }
     return m;
@@ -5014,16 +5016,18 @@ HANDLINGER['dbx-aabn'] = async el => {
   await dbxVælgFil();
 };
 HANDLINGER['dbx-seneste'] = async () => { try { await DBXFIL.åbn(DROPBOX.sidste()); } catch (e) { UI.besked('Filen kunne ikke åbnes fra Dropbox: ' + e.message, 'fejl'); } };
-async function dbxVælgFil() {
-  let filer;
+/** Mappebrowser: viser én mappe ad gangen, så en stor Dropbox ikke skal læses igennem */
+async function dbxVælgFil(mappe = null) {
+  if (mappe == null) { try { mappe = localStorage.getItem('gs_dbx_mappe') || ''; } catch (e) { mappe = ''; } }
   let afbrudt = false; const t0 = Date.now();
-  const vent = UI.dialog('<h2>Dropbox</h2><p style="margin:0">Henter filer fra Dropbox …</p><p class="lille daempet mono" style="margin:0" id="dbx-trin"></p><div class="fod"><button class="knap" data-v="nej">Annullér</button></div>', { lukbar: false });
+  const vent = UI.dialog('<h2>Dropbox</h2><p style="margin:0">Henter mappen fra Dropbox …</p><p class="lille daempet mono" style="margin:0" id="dbx-trin"></p><div class="fod"><button class="knap" data-v="nej">Annullér</button></div>', { lukbar: false });
   vent.el.querySelector('[data-v=nej]').onclick = () => { afbrudt = true; vent.luk(); };
   DROPBOX.trin(t => { const e = vent.el.querySelector('#dbx-trin'); if (e) e.textContent = `${((Date.now() - t0) / 1000).toFixed(1)} s · ${t}`; });
-  const ur = setInterval(() => { const e = vent.el.querySelector('#dbx-trin'); if (e && e.textContent) e.textContent = e.textContent.replace(/^[\d.]+ s/, ((Date.now() - t0) / 1000).toFixed(1) + ' s'); }, 500);
-  try { filer = (await DROPBOX.liste('', true)).filter(f => f['.tag'] === 'file' && /\.xlsx$/i.test(f.name) && !/^\/(indberetninger|backup|skabeloner)\//i.test(f.path_lower)); }
+  let indhold;
+  try { indhold = await DROPBOX.liste(mappe, false, 3000); }
   catch (e) {
-    clearInterval(ur); DROPBOX.trin(null); vent.luk(); if (afbrudt) return;
+    DROPBOX.trin(null); vent.luk(); if (afbrudt) return;
+    if (mappe && e.ikkeFundet) { try { localStorage.removeItem('gs_dbx_mappe'); } catch (x) { } return dbxVælgFil(''); }
     const { el: f, luk: fl } = UI.dialog(`<h2>Dropbox svarer ikke som forventet</h2>
       <p style="margin:0">${U.esc(e.message)}</p>
       <p class="lille daempet" style="margin:0">Det skyldes oftest, at Dropbox-appen mangler tilladelserne <b>files.metadata.read</b>, <b>files.content.read</b> og <b>files.content.write</b> (Permissions → Submit), eller at login er udløbet. Har du ændret tilladelserne, skal du logge ind igen.</p>
@@ -5033,20 +5037,37 @@ async function dbxVælgFil() {
     f.querySelector('[data-v=glem]').onclick = async () => { fl(); await DROPBOX.logUd(); const s = await dbxAppKeyDialog(); if (s) await dbxLogin(s.husk); };
     return;
   }
-  clearInterval(ur); DROPBOX.trin(null); vent.luk(); if (afbrudt) return;
+  DROPBOX.trin(null); vent.luk(); if (afbrudt) return;
+  try { localStorage.setItem('gs_dbx_mappe', mappe); } catch (e) { }
+  const mapper = indhold.filter(f => f['.tag'] === 'folder').sort((a, b) => a.name.localeCompare(b.name, 'da'));
+  const filer = indhold.filter(f => f['.tag'] === 'file' && /\.xlsx$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name, 'da'));
+  const dele = mappe.split('/').filter(Boolean);
+  const sti = (i) => '/' + dele.slice(0, i + 1).join('/');
+  const helDropbox = !mappe && mapper.some(f => /^(apps|camera uploads|kamera-uploads|photos|billeder)$/i.test(f.name));
   const { el, luk } = UI.dialog(`<h2>Vælg arbejdstidsfil på Dropbox</h2>
-    ${filer.length ? `<div class="gitter" style="gap:6px">${filer.map(f => `<button class="knap" style="justify-content:space-between" data-sti="${U.esc(f.path_display)}"><span>${U.esc(f.path_display)}</span><span class="lille daempet">${DROPBOX.erKonfliktkopi(f.name) ? '<span class="maerke m-gul">konfliktkopi</span> ' : ''}${U.esc(U.fmtTidspunkt(f.server_modified))}</span></button>`).join('')}</div>` : '<p class="daempet" style="margin:0">Der er ingen Excel-filer i appens mappe på Dropbox endnu.</p>'}
-    <h3 style="margin:6px 0 0">Opret ny arbejdstidsfil på Dropbox</h3>
-    <div class="gitter g2" style="gap:10px"><div class="felt"><label for="dbx-navn">Dit fulde navn</label><input id="dbx-navn"></div><div class="felt"><label for="dbx-nr">Medarbejdernummer</label><input id="dbx-nr" inputmode="numeric"></div></div>
-    <div class="felt"><label for="dbx-fil">Filnavn</label><input id="dbx-fil" value="Arbejdstid.xlsx"></div>
+    <div class="raekke tæt lille"><button class="linkknap" data-mappe="">Dropbox</button>${dele.map((d, i) => ` / <button class="linkknap" data-mappe="${U.esc(sti(i))}">${U.esc(d)}</button>`).join('')}</div>
+    ${helDropbox ? advarselBoks('Dropbox-appen har adgang til hele din Dropbox. Det virker, men det er mere sikkert at oprette den med adgangstypen <b>App folder</b>. Vælg den mappe, hvor arbejdstidsfilen skal ligge, fx <b>Arbejdstid</b>. Lønbilag og backup lægges i undermapper ved siden af filen.', 'blaa') : ''}
+    <div class="gitter" style="gap:4px;max-height:46vh;overflow:auto">
+      ${dele.length ? `<button class="knap" style="justify-content:flex-start" data-mappe="${U.esc(dele.length > 1 ? sti(dele.length - 2) : '')}">↑ Op</button>` : ''}
+      ${mapper.map(f => `<button class="knap" style="justify-content:flex-start" data-mappe="${U.esc(f.path_display)}">📁 ${U.esc(f.name)}</button>`).join('')}
+      ${filer.map(f => `<button class="knap primaer" style="justify-content:space-between" data-sti="${U.esc(f.path_display)}"><span>${U.esc(f.name)}</span><span class="lille">${DROPBOX.erKonfliktkopi(f.name) ? 'konfliktkopi · ' : ''}${U.esc(U.fmtTidspunkt(f.server_modified))}</span></button>`).join('')}
+      ${!mapper.length && !filer.length ? '<p class="daempet lille" style="margin:0">Mappen er tom.</p>' : ''}
+      ${indhold.afkortet ? '<p class="lille daempet" style="margin:0">Mappen har meget indhold. Kun en del vises.</p>' : ''}
+    </div>
+    <h3 style="margin:6px 0 0">Opret ny arbejdstidsfil i ${U.esc(mappe || 'roden af Dropbox')}</h3>
+    <div class="gitter g2" style="gap:10px"><div class="felt"><label for="dbx-navn">Dit fulde navn</label><input id="dbx-navn" value="${U.esc(DATA.medarbejder?.()?.navn || '')}"></div><div class="felt"><label for="dbx-nr">Medarbejdernummer</label><input id="dbx-nr" inputmode="numeric" value="${U.esc(DATA.medarbejder?.()?.medarbejdernummer || '')}"></div></div>
+    <div class="raekke"><div class="felt" style="flex:1"><label for="dbx-fil">Filnavn</label><input id="dbx-fil" value="Arbejdstid.xlsx"></div>${!mappe ? '<label class="afkryds" style="align-self:end"><input type="checkbox" id="dbx-ny-mappe" checked> i en ny mappe "Arbejdstid"</label>' : ''}</div>
     <div id="dbx-fejl"></div>
-    <div class="fod"><button class="knap" data-v="nej">Annullér</button><button class="knap primaer" data-v="opret">Opret fil på Dropbox</button></div>`, { bred: true });
+    <div class="fod"><button class="knap" data-v="nej">Annullér</button><button class="knap" data-v="opret">Opret fil på Dropbox</button></div>`, { bred: true });
   el.querySelector('[data-v=nej]').onclick = luk;
-  el.querySelectorAll('[data-sti]').forEach(b => b.onclick = async () => { luk(); try { await DBXFIL.åbn(b.dataset.sti); } catch (e) { UI.besked('Filen kunne ikke åbnes: ' + e.message, 'fejl'); } });
+  el.querySelectorAll('[data-mappe]').forEach(b => b.onclick = () => { luk(); dbxVælgFil(b.dataset.mappe); });
+  el.querySelectorAll('[data-sti]').forEach(b => b.onclick = async () => { luk(); try { await DBXFIL.åbn(b.dataset.sti); location.hash = '#overblik'; } catch (e) { UI.besked('Filen kunne ikke åbnes: ' + e.message, 'fejl'); } });
   el.querySelector('[data-v=opret]').onclick = async () => {
     let fil = el.querySelector('#dbx-fil').value.trim().replace(/[\\/:*?"<>|]/g, '');
     if (!fil) return; if (!/\.xlsx$/i.test(fil)) fil += '.xlsx';
-    try { await DBXFIL.opret('/' + fil, { navn: el.querySelector('#dbx-navn').value.trim(), medarbejdernummer: el.querySelector('#dbx-nr').value.trim() }); luk(); location.hash = '#overblik'; }
+    const iNy = el.querySelector('#dbx-ny-mappe')?.checked;
+    const mål = (mappe ? mappe : (iNy ? '/Arbejdstid' : '')) + '/' + fil;
+    try { await DBXFIL.opret(mål, { navn: el.querySelector('#dbx-navn').value.trim(), medarbejdernummer: el.querySelector('#dbx-nr').value.trim() }); luk(); location.hash = '#overblik'; }
     catch (e) { el.querySelector('#dbx-fejl').innerHTML = advarselBoks(U.esc(e.message), 'roed'); }
   };
 }
@@ -5245,9 +5266,9 @@ HANDLINGER['ryd-cache'] = async () => {
 
 /* --- Lønbilag og backup på Dropbox --- */
 GS.gemLønbilagDropbox = async filer => {
-  const år = TID.idag().slice(0, 4), stier = [];
-  for (const f of filer) { const m = await DROPBOX.op(`/Indberetninger/${år}/${f.navn}`, f.bytes, { '.tag': 'add' }, true); f.navn = m.name; stier.push(m.path_display); }
-  return 'Dropbox:/Indberetninger/' + år;
+  const år = TID.idag().slice(0, 4), sti = DATA.adapter?.sti || '', base = `${sti.slice(0, sti.lastIndexOf('/'))}/Indberetninger/${år}`;
+  for (const f of filer) { const m = await DROPBOX.op(`${base}/${f.navn}`, f.bytes, { '.tag': 'add' }, true); f.navn = m.name; }
+  return 'Dropbox:' + base;
 };
 
 /* --- PWA --- */

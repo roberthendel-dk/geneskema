@@ -24,7 +24,7 @@ Appen ligger på https://roberthendel-dk.github.io/geneskema/ (brug Chrome eller
 - Beregne genetillæg automatisk (1030, 1031, 1032, 1033) ud fra versionerede regler, du selv godkender: hverdagsintervaller fra lønbilagsskabelonen, weekendens grænser, morgentimer, helligdage, afrunding og frist.
 - Vise genetillæg med status, frister i farver, estimerede beløb (hvis du angiver satser) og helligdage som særskilt kategori. Du kan korrigere eller fravælge et tillæg og tilføje et manuelt. Den beregnede værdi bevares altid.
 - Registrere konstitutionsperioder med forslag fra markerede dage og foreslået lønart (1046/1047). Antallet godkender du selv.
-- Gemme direkte på Dropbox (valgfrit) i browsere uden lokal filadgang, fx Safari og iPhone: log ind, vælg eller opret fil, automatisk lagring med Dropbox' revision, fletning af ændringer fra andre enheder, lønbilag i `Indberetninger/<år>/`, daglig backup i `Backup/` og advarsel om Dropbox-konfliktkopier.
+- Gemme direkte på Dropbox (valgfrit) i browsere uden lokal filadgang, fx Safari og iPhone: log ind, vælg eller opret fil, automatisk lagring med Dropbox' revision, fletning af ændringer fra andre enheder, lønbilag i `Indberetninger/<år>/` og daglig backup i `Backup/` ved siden af filen og advarsel om Dropbox-konfliktkopier.
 - Vise statistik pr. år for arbejdstid, timebalance, genetimer, konstitution og fravær med enkle grafer og eksport som CSV eller Excel.
 - Vise arbejdstiden grupperet pr. ugenummer og importere historik med ugenummer (fx "Uge 23 2024" eller en kolonne med uge og en med år) som ugesummer.
 - Installeres som app (PWA) og bruges offline.
@@ -80,7 +80,7 @@ Ligger arbejdstidsfilen i den lokale Dropbox-mappe på en computer med Chrome el
 3. Under Settings → OAuth 2 → Redirect URIs: tilføj `https://roberthendel-dk.github.io/geneskema/`.
 4. Kopiér App key ind i appen (Log ind på Dropbox). App secret bruges ikke.
 
-Login gemmes kun i browseren, aldrig i arbejdstidsfilen.
+Login gemmes kun i browseren, aldrig i arbejdstidsfilen. Har Dropbox-appen adgang til hele Dropbox (Full Dropbox), virker det også: vælg mappen, fx `Arbejdstid`, hvor filen skal ligge. Lønbilag og backup lægges i `Indberetninger/<år>/` og `Backup/` ved siden af filen.
 
 ## Kendte begrænsninger
 
@@ -94,6 +94,7 @@ Login gemmes kun i browseren, aldrig i arbejdstidsfilen.
 
 ## Versionshistorik
 
+- 15.12.2026 – Version 1.0.2: Dropbox-filvælgeren viser én mappe ad gangen i stedet for at læse hele Dropbox igennem. Lønbilag og backup lægges i `Indberetninger/` og `Backup/` ved siden af arbejdstidsfilen.
 - 15.12.2026 – Version 1.0.1: Dropbox-vinduet viser hvert trin, kan annulleres og giver op efter 20 sekunder i stedet for at hænge.
 - 15.12.2026 – Version 1.0.0: fuld testkørsel (139 tests), sammenligning med LibreOffice, tjekliste til manuel test, deploymentvejledning og status for acceptkriterierne.
 - 15.12.2026 – Fase 5: direkte Dropbox-integration, statistik med eksport, arbejdstid pr. ugenummer og import af ugenumre, PWA/offline, spring-til-indhold og eksport/rydning af lokale data. 128 automatiske tests.
