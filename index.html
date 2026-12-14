@@ -1251,6 +1251,7 @@ const FIL = GS.FIL = {
     const model = await MODEL.fraRå(await XLSX.læs(bytes));
     await BACKUP.gemLokal(bytes, adapter.navn, 'Ved åbning').catch(() => { });
     DATA.indlæs(model, adapter, filMeta || { hash: await U.sha256(bytes) });
+    if (!TESTTILSTAND) GS.BRUGERVALG?.anvend();
     GEM.sætStatus(adapter.erDownload ? 'Excel-fil åbnet (gem sker som download)' : 'Excel-fil åbnet', 'ok', null);
     // Ikke-gemte ændringer fra sidst?
     const wc = await IDB.hent('arbejdskopi').catch(() => null);
@@ -1289,6 +1290,7 @@ const FIL = GS.FIL = {
       const h = await window.showSaveFilePicker({ suggestedName: 'Arbejdstid.xlsx', types: [{ description: 'Excel-projektmappe', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }] });
       const a = new LokalFilAdapter(h);
       DATA.indlæs(model, a, null);
+      GS.BRUGERVALG?.anvend();
       const { bytes, meta } = await DATA.tilBytes();
       DATA.filMeta = await a.skriv(bytes); DATA.meta = meta; DATA.basis = U.kopi(DATA.tabeller);
       await IDB.sæt('senesteHandle', h).catch(() => { });
@@ -1297,6 +1299,7 @@ const FIL = GS.FIL = {
     } else {
       const a = new DownloadAdapter('Arbejdstid.xlsx');
       DATA.indlæs(model, a, null);
+      GS.BRUGERVALG?.anvend();
       const { bytes, meta } = await DATA.tilBytes();
       DATA.meta = meta; DATA.filMeta = await a.skriv(bytes); DATA.basis = U.kopi(DATA.tabeller);
       GEM.sætStatus('Downloadet som ny fil – ikke gemt på den oprindelige placering', 'advarsel', TID.nuISO());
@@ -2253,12 +2256,15 @@ const NORM = GS.NORM = (() => {
     const typer = new Map((DATA.tabeller.Fraværstyper || []).map(t => [t.type, t]));
     let hn = {}; try { hn = JSON.parse(DATA.indstilling('helligdag_normtid') || '{}'); } catch (e) { }
     const perioder = DATA.aktive('Arbejdstid').filter(r => !r.start_tid && r.slut_dato && r.slut_dato > r.dato);
-    idx = { tab: DATA.tabeller, arb, fra, pauser, regler, typer, hn, perioder };
+    let uger = {}; try { uger = JSON.parse(DATA.indstilling('normtid_uger') || '{}'); } catch (e) { }
+    idx = { tab: DATA.tabeller, arb, fra, pauser, regler, typer, hn, perioder, uger };
     idxRev = DATA.rev;
     return idx;
   }
-  function grund(d) {
+  function grund(d, udenUge = false) {
     const I = indeks(), wd = U.ugedag(d);
+    const uge = I.uger[U.mandag(d)];
+    if (!udenUge && uge && uge.dage && uge.dage[wd] != null) return Number(uge.dage[wd]) || 0;
     const r = I.regler.find(r => r.gyldig_fra && r.gyldig_fra <= d && (!r.gyldig_til || d <= r.gyldig_til) && Number(r.ugedag) === wd);
     return r ? Number(r.normerede_min) || 0 : null;
   }
@@ -3289,7 +3295,8 @@ const GENE = GS.GENE = (() => {
       else {
         if (m >= a && regel.hverdag.ugedage.includes(w)) return { loenart: iv.loenart, morgen: false };
         const wForrige = w === 1 ? 7 : w - 1;
-        if (m < b && regel.hverdag.ugedage.includes(wForrige)) return { loenart: iv.loenart, morgen: true };
+        // B2: kl. 00–06 på en hverdag giver nattillæg, også når aftenen før ikke er en hverdag (fx søndag)
+        if (m < b && (regel.hverdag.ugedage.includes(wForrige) || (regel.morgentimer === 'ja' && regel.hverdag.ugedage.includes(w)))) return { loenart: iv.loenart, morgen: true };
       }
     }
     return null;
@@ -4465,6 +4472,273 @@ SKÆRM.overblik = () => {
 };
 const mobilmenuFase3 = HANDLINGER.mobilmenu;
 HANDLINGER.mobilmenu = () => { mobilmenuFase3(); const g = document.querySelector('.dialog .gitter'); if (g) g.insertAdjacentHTML('afterbegin', `<a class="knap stor" href="#indberetning">${ikon('fil')}Opret lønbilag</a><a class="knap stor" href="#historik">${ikon('historik')}Historik</a>`); };
+
+
+/* ================================================================
+   BRUGERVALG (svar på B1–B10, 15.12.2026)
+   ================================================================ */
+const BRUGERVALG = GS.BRUGERVALG = {
+  DATO: '2026-12-15',
+  /** Genetillægsregler efter brugerens svar på B1, B2, B5, B6, B7 og B8 */
+  regler() {
+    const p = REGLER.SKABELON();
+    p.weekend = { start: { ugedag: 6, tid: '00:00' }, slut: { ugedag: 1, tid: '00:00' } }; // B1: lørdag 00.00 til søndag 23.59, rundet op
+    p.morgentimer = 'ja';                                                                  // B2
+    p.helligdage = { _helligdage: 'weekend', _overenskomst: 'weekend', _saerlig: 'weekend' }; // B5
+    p.afrunding = { metode: 'naermeste' };                                                 // B8: nærmeste kvarter
+    p.frist = { fra: 'arbejdsdag', maaneder: 3, bekraeftet: true };                        // B6
+    p.konstitution = { gruppering: 'uge', dato: 'start' };                                 // B7: startdato
+    return p;
+  },
+  /** Første dag med registreringer, ellers 1. januar i år */
+  førsteDag() {
+    const d = [...DATA.aktive('Arbejdstid'), ...DATA.aktive('Fravær')].map(r => r.dato).filter(Boolean).sort()[0];
+    return d || TID.idag().slice(0, 4) + '-01-01';
+  },
+  /** Lægger brugerens valg ind én gang pr. fil. Ændrer aldrig noget, brugeren selv har valgt */
+  anvend() {
+    if (!DATA.tabeller || DATA.indstilling('brugervalg_anvendt')) return false;
+    if (!DATA.indstilling('lønbilag_genberegning')) DATA.sætIndstilling('lønbilag_genberegning', 'c'); // B3
+    if (!REGLER.alle().length) {
+      REGLER.gem(this.regler(), '2000-01-01');
+      const r = REGLER.alle().find(x => x.fra === '2000-01-01');
+      if (r) DATA.ret('Regler', r.id, { bemaerkning: 'Svar på B1–B8 af 15.12.2026' }, { log: false });
+    }
+    if (!DATA.aktive('Normtid').length) NORM.sætRegel(this.førsteDag(), { 1: 444, 2: 444, 3: 444, 4: 444, 5: 444, 6: 0, 7: 0 }, 'Standard: 37 timer pr. uge'); // B9
+    if (!DATA.indstilling('ferie')) DATA.sætIndstilling('ferie', JSON.stringify(FERIE.STANDARD()));      // B10
+    DATA.sætIndstilling('brugervalg_anvendt', this.DATO);
+    return true;
+  },
+};
+
+/* ================================================================
+   NORMTID FOR ENKELTE UGER (B9)
+   ================================================================ */
+const UGENORM = GS.UGENORM = {
+  alle() { try { return JSON.parse(DATA.indstilling('normtid_uger') || '{}'); } catch (e) { return {}; } },
+  /** Normtiden for ugen uden undtagelse */
+  grundlag(mandag) {
+    const ud = {}; for (let wd = 1; wd <= 7; wd++) ud[wd] = NORM.grund(U.datoPlus(mandag, wd - 1), true) ?? 0;
+    return ud;
+  },
+  sæt(mandag, dage, bemærkning = null) {
+    const u = UGENORM.alle();
+    u[mandag] = { dage, bemaerkning: bemærkning || null };
+    DATA.sætIndstilling('normtid_uger', JSON.stringify(u));
+  },
+  fjern(mandag) { const u = UGENORM.alle(); delete u[mandag]; DATA.sætIndstilling('normtid_uger', Object.keys(u).length ? JSON.stringify(u) : null); },
+};
+HANDLINGER['norm-uge'] = async el => {
+  let mandag = U.mandag(el?.dataset?.dato || TID.idag());
+  const u = UGENORM.alle();
+  const tegn = () => {
+    const eks = u[mandag], grund = UGENORM.grundlag(mandag), dage = eks ? eks.dage : grund, uge = U.isoUge(mandag);
+    return `<h2>Normtid for en enkelt uge</h2>
+      <p style="margin:0" class="lille daempet">Ændringen gælder kun den valgte uge. Andre uger følger stadig din normale normtid.</p>
+      <div class="felt"><label for="nu-dato">Uge (vælg en dag i ugen)</label><input type="date" id="nu-dato" value="${mandag}" style="width:auto"><div class="hjaelp">Uge ${uge.uge} ${uge.aar}: ${U.fmtDato(mandag, 'tal')}–${U.fmtDato(U.datoPlus(mandag, 6), 'tal')}</div></div>
+      <div class="gitter" style="grid-template-columns:repeat(7,minmax(0,1fr));gap:6px">${[1, 2, 3, 4, 5, 6, 7].map(wd => `<div class="felt"><label for="nu-${wd}">${U.UGEDAGE_KORT[wd]}</label><input id="nu-${wd}" value="${U.fmtVarighed(dage[wd] || 0)}" placeholder="t:mm"><div class="hjaelp">normalt ${U.fmtVarighed(grund[wd] || 0)}</div></div>`).join('')}</div>
+      <div class="felt"><label for="nu-bem">Bemærkning</label><input id="nu-bem" value="${U.esc(eks?.bemaerkning || '')}" placeholder="fx Aftalt nedsat tid juleugen"></div>
+      <div id="nu-fejl"></div>
+      <div class="fod">${eks ? '<button class="knap fare" data-v="fjern">Brug normal normtid</button>' : ''}<button class="knap" data-v="nej">Annullér</button><button class="knap primaer" data-v="ja">Gem ugen</button></div>`;
+  };
+  const { el: d, luk } = UI.dialog(tegn());
+  const bind = () => {
+    d.querySelector('#nu-dato').onchange = e => { if (!U.erGyldigDato(e.target.value)) return; mandag = U.mandag(e.target.value); d.innerHTML = tegn(); bind(); };
+    d.querySelector('[data-v=nej]').onclick = luk;
+    const f = d.querySelector('[data-v=fjern]'); if (f) f.onclick = () => { UGENORM.fjern(mandag); luk(); UI.besked('Ugen følger igen den normale normtid.', 'ok'); };
+    d.querySelector('[data-v=ja]').onclick = () => {
+      const dage = {};
+      for (let wd = 1; wd <= 7; wd++) { const v = d.querySelector('#nu-' + wd).value.trim(); const m = v === '' ? 0 : U.parseVarighed(v); if (m == null || m > 1440) { d.querySelector('#nu-fejl').innerHTML = advarselBoks(`${U.UGEDAGE[wd]}: skriv normtiden som t:mm, fx 7:24.`, 'roed'); return; } dage[wd] = m; }
+      UGENORM.sæt(mandag, dage, d.querySelector('#nu-bem').value.trim());
+      luk(); UI.besked(`Normtiden for uge ${U.isoUge(mandag).uge} er gemt (${U.fmtVarighed(Object.values(dage).reduce((a, b) => a + b, 0))}).`, 'ok');
+    };
+  };
+  bind();
+};
+
+/* ================================================================
+   FERIESALDO (B10)
+   ================================================================ */
+const FERIE = GS.FERIE = (() => {
+  const STANDARD = () => ({
+    dage_pr_aar: 25,           // ferieloven: 2,08 dage pr. måned
+    optjening: 'loebende',     // 'loebende' (pr. måned) | 'forskud' (hele året ved ferieårets start)
+    ferieaar_start: 9,         // ferieåret begynder 1. september
+    startdato: null,           // saldoen beregnes fra (null = første registrering)
+    startsaldo: 0,             // feriedage til gode på startdatoen
+    feriefridage: 0,           // feriefridage pr. ferieår efter overenskomst/kontrakt (0 = ingen)
+    feriefridage_start: 0,     // feriefridage til gode på startdatoen
+  });
+  function cfg() { let c = {}; try { c = JSON.parse(DATA.indstilling('ferie') || '{}'); } catch (e) { } return { ...STANDARD(), ...c }; }
+  function sæt(c) { DATA.sætIndstilling('ferie', JSON.stringify({ ...cfg(), ...c })); }
+  const r2 = x => Math.round(x * 100) / 100;
+  /** Ferieåret, en dato tilhører: { fra, til, navn } */
+  function ferieår(d, c = cfg()) {
+    const y = +d.slice(0, 4), m = +d.slice(5, 7), s = c.ferieaar_start;
+    const startÅr = m >= s ? y : y - 1;
+    const fra = `${startÅr}-${U.pad(s)}-01`;
+    const til = U.datoPlus(`${s === 1 ? startÅr + 1 : startÅr + 1}-${U.pad(s)}-01`, -1);
+    return { fra, til, navn: s === 1 ? String(startÅr) : `${startÅr}/${String(startÅr + 1).slice(2)}`, frist: `${+til.slice(0, 4) + (s === 1 ? 1 : 0)}-12-31` };
+  }
+  /** Dage afholdt på én fraværsregistrering */
+  function dagVærdi(f) {
+    const g = NORM.grund(f.dato);
+    if (f.hel_dag) return g === 0 ? 0 : 1;
+    const norm = g || 444;
+    return Math.min(1, (Number(f.minutter) || 0) / norm);
+  }
+  function startdato(c = cfg()) { return c.startdato || BRUGERVALG.førsteDag(); }
+  /** Optjening fordelt på ferieår til og med en dato */
+  function optjent(til, c = cfg()) {
+    const s = startdato(c), pr = c.dage_pr_aar / 12, år = new Map();
+    const læg = (fa, v) => { if (!år.has(fa.fra)) år.set(fa.fra, { ...fa, optjent: 0 }); år.get(fa.fra).optjent += v; };
+    if (c.optjening === 'forskud') {
+      for (let fa = ferieår(s, c); fa.fra <= til; fa = ferieår(U.datoPlus(fa.til, 1), c)) {
+        const andel = fa.fra >= s ? 1 : (U.dageMellem(s, fa.til) + 1) / (U.dageMellem(fa.fra, fa.til) + 1);
+        læg(fa, c.dage_pr_aar * andel);
+      }
+    } else {
+      // Optjent ferie for en måned kan holdes fra den 1. i måneden efter. Påbegyndt første måned tæller forholdsmæssigt
+      let m = s.slice(0, 8) + '01';
+      while (true) {
+        const næste = U.datoPlus(m.slice(0, 8) + '28', 4).slice(0, 8) + '01';
+        if (næste > til) break;
+        const dageIMd = U.dageMellem(m, næste);
+        const andel = m < s ? (U.dageMellem(s, næste)) / dageIMd : 1;
+        læg(ferieår(m, c), pr * andel);
+        m = næste;
+      }
+    }
+    return [...år.values()].sort((a, b) => a.fra.localeCompare(b.fra));
+  }
+  function afholdt(type, fra, til) {
+    return DATA.aktive('Fravær').filter(f => f.type === type && f.dato >= fra && f.dato <= til).reduce((s, f) => s + dagVærdi(f), 0);
+  }
+  /** Samlet status pr. dato */
+  function status(idag = TID.idag()) {
+    const c = cfg(), s = startdato(c);
+    const år = optjent(idag, c);
+    const ferieRækker = DATA.aktive('Fravær').filter(f => f.type === 'ferie' && f.dato >= s).sort((a, b) => a.dato.localeCompare(b.dato));
+    // Fordeling af afholdt ferie: ældste ikke-udløbne optjening først (startsaldo forrest)
+    const puljer = [{ navn: 'Startsaldo', fra: s, frist: null, optjent: Number(c.startsaldo) || 0, brugt: 0, startsaldo: true }, ...år.map(a => ({ ...a, brugt: 0 }))];
+    let overtræk = 0;
+    for (const f of ferieRækker.filter(f => f.dato <= idag)) {
+      let v = dagVærdi(f);
+      for (const p of puljer) { if (v <= 0) break; if (p.frist && f.dato > p.frist) continue; if (p.fra > f.dato && !p.startsaldo) continue; const fri = p.optjent - p.brugt; if (fri <= 0) continue; const t = Math.min(fri, v); p.brugt += t; v -= t; }
+      overtræk += v;
+    }
+    const optjentIalt = puljer.reduce((a, p) => a + p.optjent, 0);
+    const afholdtIalt = ferieRækker.filter(f => f.dato <= idag).reduce((a, f) => a + dagVærdi(f), 0);
+    const udløbet = puljer.filter(p => p.frist && p.frist < idag).reduce((a, p) => a + Math.max(0, p.optjent - p.brugt), 0);
+    const planlagt = ferieRækker.filter(f => f.dato > idag).reduce((a, f) => a + dagVærdi(f), 0);
+    const saldo = optjentIalt - afholdtIalt - udløbet;
+    const advarsler = [];
+    for (const p of puljer) {
+      const rest = p.optjent - p.brugt;
+      if (p.frist && p.frist >= idag && rest > 0.005 && U.dageMellem(idag, p.frist) <= 120) {
+        const plan = Math.min(rest, ferieRækker.filter(f => f.dato > idag && f.dato <= p.frist).reduce((a, f) => a + dagVærdi(f), 0));
+        const mangler = rest - plan;
+        if (mangler > 0.005) advarsler.push(`${U.fmtTal(r2(rest))} feriedage optjent i ferieåret ${p.navn} skal holdes senest ${U.fmtDato(p.frist, 'tal')}, medmindre andet er aftalt.${plan > 0.005 ? ` ${U.fmtTal(r2(plan))} er planlagt, så ${U.fmtTal(r2(mangler))} mangler.` : ''}`);
+      }
+    }
+    if (udløbet > 0.005) advarsler.push(`${U.fmtTal(r2(udløbet))} feriedage er ikke holdt inden fristen. Tjek, om de er overført, udbetalt eller indbetalt til feriefonden, og ret startsaldoen.`);
+    if (overtræk > 0.005) advarsler.push(`Der er holdt ${U.fmtTal(r2(overtræk))} feriedage mere end optjent (ferie på forskud).`);
+    // Feriefridage: tildeles ved ferieårets start, ingen overførsel
+    const faNu = ferieår(idag, c);
+    const ffStart = faNu.fra <= s ? (Number(c.feriefridage_start) || 0) : (Number(c.feriefridage) || 0);
+    const ffAfholdt = afholdt('feriefridag', faNu.fra > s ? faNu.fra : s, idag);
+    const ffPlanlagt = afholdt('feriefridag', U.datoPlus(idag, 1), faNu.til);
+    return {
+      cfg: c, startdato: s, ferieår: faNu,
+      ferie: { optjent: r2(optjentIalt), afholdt: r2(afholdtIalt), udløbet: r2(udløbet), saldo: r2(saldo), planlagt: r2(planlagt), efterPlanlagt: r2(saldo - planlagt) },
+      puljer: puljer.map(p => ({ ...p, optjent: r2(p.optjent), brugt: r2(p.brugt), rest: r2(p.optjent - p.brugt) })).filter(p => p.optjent || p.brugt),
+      feriefridage: { tildelt: ffStart, afholdt: r2(ffAfholdt), planlagt: r2(ffPlanlagt), rest: r2(ffStart - ffAfholdt), efterPlanlagt: r2(ffStart - ffAfholdt - ffPlanlagt) },
+      advarsler,
+    };
+  }
+  return { STANDARD, cfg, sæt, ferieår, dagVærdi, optjent, status };
+})();
+if (!U.fmtTal) U.fmtTal = (x, dec = 2) => Number(x).toLocaleString('da-DK', { minimumFractionDigits: 0, maximumFractionDigits: dec });
+
+/* --- Ferieside --- */
+SKÆRM.ferie = () => {
+  const st = FERIE.status(), c = st.cfg, f = st.ferie, ff = st.feriefridage, T = U.fmtTal;
+  const fremtid = DATA.aktive('Fravær').filter(x => (x.type === 'ferie' || x.type === 'feriefridag') && x.dato > TID.idag()).sort((a, b) => a.dato.localeCompare(b.dato));
+  // Saml sammenhængende planlagte dage
+  const blokke = [];
+  for (const x of fremtid) { const b = blokke[blokke.length - 1]; const v = FERIE.dagVærdi(x); if (b && b.type === x.type && U.dageMellem(b.til, x.dato) <= 3) { b.til = x.dato; b.dage += v; } else blokke.push({ type: x.type, fra: x.dato, til: x.dato, dage: v }); }
+  return `
+  <div class="gitter" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+    <div class="kort nogletal"><div class="lbl">Feriedage til rådighed i dag</div><div class="tal" style="font-size:30px">${T(f.saldo)}</div><div class="lille daempet">${f.planlagt ? `${T(f.efterPlanlagt)} efter planlagt ferie` : 'Ingen planlagt ferie'}</div></div>
+    <div class="kort nogletal"><div class="lbl">Planlagt ferie</div><div class="tal" style="font-size:30px">${T(f.planlagt)}</div><div class="lille daempet">dage registreret frem i tiden</div></div>
+    ${c.feriefridage || ff.afholdt ? `<div class="kort nogletal"><div class="lbl">Feriefridage tilbage (${U.esc(st.ferieår.navn)})</div><div class="tal" style="font-size:30px">${T(ff.rest)}</div><div class="lille daempet">af ${T(ff.tildelt)}${ff.planlagt ? ` · ${T(ff.efterPlanlagt)} efter planlagte` : ''}</div></div>` : ''}
+  </div>
+  ${st.advarsler.length ? `<div class="kort"><div class="gitter" style="gap:6px">${st.advarsler.map(a => advarselBoks(U.esc(a))).join('')}</div></div>` : ''}
+  <div class="kort"><h2>Ferie pr. ferieår<button class="knap lille hoejre" data-h="ny-fravaer">${ikon('plus')}Registrér ferie</button></h2>
+    <div class="tabelboks"><table><thead><tr><th>Ferieår</th><th class="n">Optjent</th><th class="n">Holdt</th><th class="n">Rest</th><th>Skal holdes senest</th></tr></thead><tbody>
+      ${st.puljer.map(p => `<tr><td>${p.startsaldo ? 'Startsaldo ' + U.fmtDato(st.startdato, 'tal') : U.esc(p.navn) + ` <span class="lille daempet">${U.fmtDato(p.fra, 'tal')}–${U.fmtDato(p.til, 'tal')}</span>`}</td><td class="n">${T(p.optjent)}</td><td class="n">${T(p.brugt)}</td><td class="n">${T(p.rest)}</td><td>${p.frist ? U.fmtDato(p.frist, 'tal') + (p.frist < TID.idag() && p.rest > 0 ? ' <span class="maerke m-roed">overskredet</span>' : '') : '–'}</td></tr>`).join('') || `<tr><td colspan="5">${tom('Ingen optjening endnu.')}</td></tr>`}
+      <tr><td><b>I alt</b></td><td class="n"><b>${T(f.optjent)}</b></td><td class="n"><b>${T(f.afholdt)}</b></td><td class="n"><b>${T(f.saldo)}</b></td><td>${f.udløbet ? `${T(f.udløbet)} ikke holdt inden fristen` : ''}</td></tr>
+    </tbody></table></div>
+    <p class="lille daempet" style="margin:10px 0 0">Optjening: ${T(c.dage_pr_aar)} dage pr. ferieår (${T(c.dage_pr_aar / 12)} pr. måned${c.optjening === 'forskud' ? ', alle ved ferieårets start' : ', kan holdes fra måneden efter'}). Holdt ferie trækkes fra den ældste optjening først. Ferieåret begynder 1. ${U.MAANEDER[c.ferieaar_start - 1]}, og ferien skal holdes senest 31. december det følgende år. Delvise feriedage tæller forholdsmæssigt efter dagens normtid. Overført, udbetalt eller indbetalt ferie registreres ved at rette startsaldoen.</p>
+  </div>
+  <div class="kort"><h2>Planlagt ferie</h2>
+    ${blokke.length ? `<table><tbody>${blokke.map(b => `<tr><td>${b.fra === b.til ? U.fmtDato(b.fra) : U.fmtDato(b.fra) + ' – ' + U.fmtDato(b.til)}</td><td>${b.type === 'ferie' ? 'Ferie' : 'Feriefridag'}</td><td class="n">${T(b.dage)} dag${b.dage === 1 ? '' : 'e'}</td><td class="n"><button class="linkknap" data-h="aabn-dag" data-dato="${b.fra}">Vis</button></td></tr>`).join('')}</tbody></table>` : tom('Ingen ferie registreret frem i tiden. Registrér ferie i kalenderen eller med knappen ovenfor.')}
+  </div>
+  <div class="kort" id="ferieindstillinger"><h2>Indstillinger for feriesaldo</h2>
+    <form data-form="ferie" class="gitter" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
+      <div class="felt"><label for="fe-dage">Feriedage pr. ferieår</label><input id="fe-dage" inputmode="decimal" value="${U.esc(T(c.dage_pr_aar))}"></div>
+      <div class="felt"><label for="fe-opt">Optjening</label><select id="fe-opt"><option value="loebende"${c.optjening === 'loebende' ? ' selected' : ''}>Løbende pr. måned (ferieloven)</option><option value="forskud"${c.optjening === 'forskud' ? ' selected' : ''}>Hele året ved ferieårets start</option></select></div>
+      <div class="felt"><label for="fe-start">Ferieåret begynder</label><select id="fe-start">${U.MAANEDER.map((m, i) => `<option value="${i + 1}"${c.ferieaar_start === i + 1 ? ' selected' : ''}>1. ${m}</option>`).join('')}</select></div>
+      <div class="felt"><label for="fe-fra">Saldoen beregnes fra</label><input type="date" id="fe-fra" value="${U.esc(c.startdato || '')}"><div class="hjaelp">Tom: første registrering (${U.fmtDato(st.startdato, 'tal')})</div></div>
+      <div class="felt"><label for="fe-saldo">Feriedage til gode på startdatoen</label><input id="fe-saldo" inputmode="decimal" value="${U.esc(T(c.startsaldo))}"></div>
+      <div class="felt"><label for="fe-ff">Feriefridage pr. ferieår</label><input id="fe-ff" inputmode="decimal" value="${U.esc(T(c.feriefridage))}"><div class="hjaelp">Efter din overenskomst eller kontrakt. 0 = ingen</div></div>
+      <div class="felt"><label for="fe-ffs">Feriefridage til gode på startdatoen</label><input id="fe-ffs" inputmode="decimal" value="${U.esc(T(c.feriefridage_start))}"></div>
+      <div class="felt" style="align-self:end"><button class="knap primaer" type="submit">Gem</button></div>
+    </form>
+    <p class="lille daempet" style="margin:10px 0 0">Kontrollér værdierne mod din lønseddel eller Feriekonto. Appen kender ikke overførsler, udbetalinger eller særlige aftaler, før du registrerer dem i startsaldoen.</p>
+  </div>`;
+};
+SKÆRM.efter_ferie = () => {
+  const f = document.querySelector('[data-form=ferie]'); if (!f) return;
+  f.onsubmit = e => {
+    e.preventDefault();
+    const tal = id => { const v = String(f.querySelector(id).value).trim().replace(/\./g, '').replace(',', '.'); const n = v === '' ? 0 : Number(v); return Number.isFinite(n) ? n : null; };
+    const vals = { dage_pr_aar: tal('#fe-dage'), startsaldo: tal('#fe-saldo'), feriefridage: tal('#fe-ff'), feriefridage_start: tal('#fe-ffs') };
+    if (Object.values(vals).some(v => v == null || v < -100 || v > 400)) return UI.besked('Skriv tal, fx 25 eller 2,5.', 'fejl');
+    const fra = f.querySelector('#fe-fra').value;
+    FERIE.sæt({ ...vals, optjening: f.querySelector('#fe-opt').value, ferieaar_start: +f.querySelector('#fe-start').value, startdato: U.erGyldigDato(fra) ? fra : null });
+    UI.besked('Indstillingerne for feriesaldo er gemt.', 'ok');
+  };
+};
+IKON.ferie = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+SIDER.splice(SIDER.findIndex(s => s.id === 'kalender') + 1, 0, { id: 'ferie', navn: 'Ferie', ikon: 'ferie' });
+
+/* --- Overblik: ferie, standardnormtid og ugenormtid --- */
+const overblikFase4 = SKÆRM.overblik;
+SKÆRM.overblik = () => {
+  let html = overblikFase4();
+  if (!DATA.aktive('Normtid').length) html = html.replace('<a href="#indstillinger/normtid">Angiv din normtid</a> for at få timebalance.', '<a href="#indstillinger/normtid">Angiv din normtid</a> for at få timebalance, eller <button class="linkknap" data-h="norm-37">brug 37 timer pr. uge (7:24 mandag–fredag)</button>.');
+  const st = FERIE.status(), T = U.fmtTal;
+  const kort = `<div class="kort"><h2>Ferie<a class="hoejre" href="#ferie">Se ferie</a></h2>
+    <div class="raekke" style="gap:28px"><div><div class="lbl lille daempet">Feriedage til rådighed</div><div class="tal" style="font-size:24px">${T(st.ferie.saldo)}</div></div>
+    <div><div class="lbl lille daempet">Planlagt</div><div class="tal" style="font-size:24px">${T(st.ferie.planlagt)}</div></div>
+    ${st.cfg.feriefridage || st.feriefridage.afholdt ? `<div><div class="lbl lille daempet">Feriefridage tilbage</div><div class="tal" style="font-size:24px">${T(st.feriefridage.rest)}</div></div>` : ''}</div>
+    ${st.advarsler.length ? `<div style="margin-top:10px">${advarselBoks(U.esc(st.advarsler[0]))}</div>` : ''}</div>`;
+  const i = html.indexOf('<div class="kort"><h2>Seneste registreringer');
+  return i >= 0 ? html.slice(0, i) + kort + html.slice(i) : html + kort;
+};
+HANDLINGER['norm-37'] = () => { NORM.sætRegel(BRUGERVALG.førsteDag(), { 1: 444, 2: 444, 3: 444, 4: 444, 5: 444, 6: 0, 7: 0 }, 'Standard: 37 timer pr. uge'); UI.besked('Normtiden er sat til 37 timer pr. uge. Den kan ændres under Indstillinger.', 'ok'); };
+
+/* --- Indstillinger: liste over uger med ændret normtid --- */
+const indstillingerFase4 = SKÆRM.indstillinger;
+SKÆRM.indstillinger = () => {
+  const u = UGENORM.alle(), uger = Object.keys(u).sort().reverse();
+  const blok = `<h3>Uger med ændret normtid</h3>
+    ${uger.length ? `<div class="tabelboks"><table><thead><tr><th>Uge</th><th>Periode</th><th class="n">Normtid</th><th class="n">Normalt</th><th>Bemærkning</th><th></th></tr></thead><tbody>${uger.map(m => { const iu = U.isoUge(m); const g = UGENORM.grundlag(m); return `<tr><td>Uge ${iu.uge} ${iu.aar}</td><td>${U.fmtDato(m, 'tal')}–${U.fmtDato(U.datoPlus(m, 6), 'tal')}</td><td class="n">${U.fmtVarighed(Object.values(u[m].dage).reduce((a, b) => a + b, 0))}</td><td class="n daempet">${U.fmtVarighed(Object.values(g).reduce((a, b) => a + b, 0))}</td><td>${U.esc(u[m].bemaerkning || '')}</td><td class="n"><button class="knap lille" data-h="norm-uge" data-dato="${m}">Ret</button></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="lille daempet" style="margin:0 0 8px">Ingen. Brug knappen, hvis normtiden en enkelt uge er anderledes, fx nedsat tid eller ekstra vagt.</p>'}
+    <div style="margin:8px 0 4px"><button class="knap" data-h="norm-uge">${ikon('plus')}Ret normtiden for en uge</button></div>
+    <h3>Startsaldo</h3>`;
+  return indstillingerFase4().replace('<h3>Startsaldo</h3>', blok);
+};
 
 /* ================================================================
    OPSTART

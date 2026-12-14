@@ -24,6 +24,8 @@ Appen ligger på https://roberthendel-dk.github.io/geneskema/ (brug Chrome eller
 - Beregne genetillæg automatisk (1030, 1031, 1032, 1033) ud fra versionerede regler, du selv godkender: hverdagsintervaller fra lønbilagsskabelonen, weekendens grænser, morgentimer, helligdage, afrunding og frist.
 - Vise genetillæg med status, frister i farver, estimerede beløb (hvis du angiver satser) og helligdage som særskilt kategori. Du kan korrigere eller fravælge et tillæg og tilføje et manuelt. Den beregnede værdi bevares altid.
 - Registrere konstitutionsperioder med forslag fra markerede dage og foreslået lønart (1046/1047). Antallet godkender du selv.
+- Vise feriesaldo: optjent ferie pr. ferieår, holdt og planlagt ferie, frister og feriefridage.
+- Ændre normtiden for en enkelt uge uden at ændre de øvrige uger.
 - Oprette lønbilag i den officielle skabelon med forhåndsvisning af rækker, aflæsningsområde, kontrolliste og filnavn. Rækker, som skabelonens formler ikke kan regne korrekt (fx morgenvagter og minuttal uden for kvarterer), blokeres med forklaring. Over 16 hverdags- eller 10 weekendrækker deles i flere bilag.
 - Kontrollere den færdige fil del for del mod originalen, før den gemmes, og gemme den i en valgt indberetningsmappe (med undermappe pr. år) eller som download.
 - Føre historik over lønbilag med status (eksporteret, indberettet, afregnet, annulleret), korrektionsnoter, ny download eller genskabelse fra øjebliksbillede og en klargjort e-mail til lønningsbogholderiet. Appen sender aldrig selv.
@@ -71,6 +73,7 @@ Brug Chrome eller Edge på en computer for at gemme direkte i filen. Safari og F
 
 ## Versionshistorik
 
+- 15.12.2026 – Svar på B1–B10 lagt ind som godkendte regler, normtid for enkelte uger og feriesaldo. 119 automatiske tests.
 - 15.12.2026 – Fase 4: lønbilag i den officielle skabelon (indlejret og kontrolleret med SHA-256), valg af genberegning (B3), opdeling i flere bilag, filkontrol, indberetningsmappe, historik, statusforløb og e-mailudkast. 114 automatiske tests, og eksporterede bilag er genberegnet i LibreOffice med samme resultat som appen.
 - 14.12.2026 – Fase 3: beregningsmotor, genetillægsregler, genetillægsoversigt, korrektioner, satser og konstitutionsmodul. 99 automatiske tests.
 - 14.12.2026 – Fase 2: normtid, timebalance, fravær, helligdagskalender, kalender, dagsnoter og CSV- og Excel-import med periodesummer. 78 automatiske tests.

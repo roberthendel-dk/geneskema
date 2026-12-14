@@ -6,6 +6,23 @@ Status: **Fase 0–2 godkendt 14.12.2026. Fase 3 afsluttet.** B1, B2 og B5–B8 
 
 ---
 
+## Brugerens svar (15.12.2026)
+
+| | Svar | Sådan er det lagt ind |
+|---|---|---|
+| B1 | Lørdag kl. 00.00 til søndag kl. 23.59, rundet op | Weekend fra lørdag 00.00 til mandag 00.00 |
+| B2 | Ja | Kl. 00–06 på hverdage giver 1032, også mandag efter en søndag. Rækker, der starter efter midnat, kan skabelonen ikke regne, så de spærres i lønbilaget og skal indberettes på anden vis |
+| B3 | Anbefalingen (C) | Korrekte resultater skrives i filen, og Excel regner igen ved åbning |
+| B4 | Ja | Medarbejdernummeret skrives som tal 100–9999 |
+| B5 | Som weekend | Alle helligdage, overenskomstbestemte fridage og særlige dage giver 1033 |
+| B6 | Fra arbejdsdagen | 3 måneder fra arbejdsdagen, bekræftet |
+| B7 | Startdato | Konstitutionsperiodens startdato står i D63/D64. Gruppering pr. uge er bevaret |
+| B8 | Kvarterer (0, 15, 30, 45) | Afrunding til nærmeste kvarter (retning ikke angivet, kan ændres i genetillægsreglerne) |
+| B9 | 37 timer pr. uge, kan ændres for enkelte uger | 7:24 mandag–fredag fra første registrering. Startsaldo 0. Ny funktion: normtid for en enkelt uge |
+| B10 | Ja | Ny feriesaldo: 25 dage pr. ferieår (løbende optjening, ferieår fra 1. september, frist 31.12. året efter) og feriefridage pr. ferieår (0 som standard) |
+
+Valgene lægges ind én gang pr. arbejdstidsfil, når den åbnes (indstillingen `brugervalg_anvendt`). Regler, normtid og indstillinger, som brugeren allerede selv har sat, overskrives ikke.
+
 ## Del A – Spørgsmål til brugeren
 
 Appen må ikke opfinde overenskomstregler. Hvert spørgsmål har en anbefaling, men intet bliver brugt i et lønbilag, før du har valgt.
@@ -167,6 +184,8 @@ Kravspecifikationen dækker registrering af ferie og feriefridage, men ikke en s
 | T36 | Korrigerede tillæg med andet antal end beregnet, ændret lønart, manuelle tillæg og helligdagstillæg ('H') blokeres i lønbilaget, fordi skabelonen regner ud fra tidspunkter. Fravalgte tillæg (godkendt 0) udelades | §18, §22 |
 | T37 | Et lønbilag kan rumme 16 hverdagsrækker, 10 weekendrækker og én periode pr. konstitutionslønart. Ellers deles det i flere filer med `_01`, `_02` | §22 |
 | T38 | `Indberetningsdetaljer` gemmer hver skrevet celle, aflæsningen og koblingen til tillæggene. Det er grundlaget for genskabelse, når den oprindelige fil ikke findes | §23 |
+| T40 | Normtid for enkelte uger gemmes i indstillingen `normtid_uger` (mandag → normtid pr. ugedag) og går forud for gyldighedsperioderne | B9 |
+| T41 | Feriesaldo beregnes af fravær af typen ferie og feriefridag. Delvise dage tæller som minutter/dagens normtid. Holdt ferie trækkes fra ældste ikke-udløbne optjening. Indstillinger i `ferie` (JSON) | B10 |
 | T39 | Annullering af en eksport, der ikke er sendt, sætter tillæggene tilbage til "klar". Status "indberettet" sættes kun, når brugeren bekræfter, at bilaget er sendt | §24 |
 | T11 | `tools/genberegn.py` (Python + LibreOffice headless) bruges til at efterregne lønbilag i testene. Det er ikke en del af appen | Kravet om at sammenligne med skabelonens faktiske resultater (§38) |
 

@@ -115,6 +115,10 @@ Kørt i Chrome (headless) mod `index.html`: **46 bestået, 0 ikke bestået.**
 
 Ikke gennemført: åbning i Microsoft Excel (ikke tilgængelig i testmiljøet) og valg af indberetningsmappe med mappevælgeren (kan ikke automatiseres).
 
+## Svar på B1–B10
+
+119 automatiske tests er bestået. Nye tests: valgene lægges ind én gang og overskriver ikke egne valg; weekend, juledag og morgentimer efter valgene; afrunding til nærmeste kvarter i tillæg og lønbilag; normtid for en enkelt uge; feriesaldo med løbende optjening, delvise dage, planlagt ferie og frist; feriefridage.
+
 ### Sådan køres testene
 
 ```
