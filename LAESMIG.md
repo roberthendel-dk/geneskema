@@ -94,6 +94,7 @@ Login gemmes kun i browseren, aldrig i arbejdstidsfilen. Har Dropbox-appen adgan
 
 ## Versionshistorik
 
+- 15.12.2026 – Version 1.1.0: ny side **Datafil** i menuen med fil, lagring, Dropbox, validering, backup og eksport. Profil, startsaldo og feriesaldo gemmes automatisk, når et felt forlades. Filnavnet i topbjælken fører til Datafil.
 - 15.12.2026 – Version 1.0.2: Dropbox-filvælgeren viser én mappe ad gangen i stedet for at læse hele Dropbox igennem. Lønbilag og backup lægges i `Indberetninger/` og `Backup/` ved siden af arbejdstidsfilen.
 - 15.12.2026 – Version 1.0.1: Dropbox-vinduet viser hvert trin, kan annulleres og giver op efter 20 sekunder i stedet for at hænge.
 - 15.12.2026 – Version 1.0.0: fuld testkørsel (139 tests), sammenligning med LibreOffice, tjekliste til manuel test, deploymentvejledning og status for acceptkriterierne.

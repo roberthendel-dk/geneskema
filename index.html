@@ -233,7 +233,7 @@ tr.idag-raekke td{background:var(--accent-lys)}
    GRUNDLAG
    ================================================================ */
 const GS = window.GS = {};
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.1.0';
 const SKEMA_VERSION = 3;
 const TESTTILSTAND = /[?&]test\b/.test(location.search);
 GS.APP_VERSION = APP_VERSION; GS.SKEMA_VERSION = SKEMA_VERSION;
@@ -1521,7 +1521,7 @@ UI.tegnMenu = () => {
     <a href="#arbejdstid"${side === 'arbejdstid' ? ' aria-current="page"' : ''}>${ikon('arbejdstid')}Arbejdstid</a>
     <button class="plus" data-h="ny-registrering" aria-label="Registrér arbejdstid"><span class="rund">${ikon('plus')}</span></button>
     <a href="#kalender"${side === 'kalender' ? ' aria-current="page"' : ''}>${ikon('kalender')}Kalender</a>
-    <button data-h="mobilmenu"${['import', 'indstillinger', 'indberetning', 'historik', 'ferie', 'statistik'].includes(side) ? ' aria-current="page"' : ''}>${ikon('mere')}Mere</button>` : '';
+    <button data-h="mobilmenu"${['import', 'indstillinger', 'indberetning', 'historik', 'ferie', 'statistik', 'data'].includes(side) ? ' aria-current="page"' : ''}>${ikon('mere')}Mere</button>` : '';
 };
 UI.tegnStatus = () => {
   const el = document.getElementById('filstatus');
@@ -1942,7 +1942,7 @@ SKÆRM.overblik = () => {
   if (DATA.aendret && st.niveau === 'fejl') adv.push(advarselBoks('<b>Ændringerne er bevaret lokalt, men er endnu ikke gemt i Excel-filen.</b> <button class="linkknap" data-h="gem">Prøv igen</button>', 'roed'));
   if (DATA.adapter?.erDownload && DATA.aendret) adv.push(advarselBoks('Der er ændringer, som ikke er gemt i en fil. <button class="linkknap" data-h="gem">Download den opdaterede fil</button>.'));
   const fejl = DATA.rapport.filter(r => r.niveau === 'fejl');
-  if (fejl.length) adv.push(advarselBoks(`Arbejdstidsfilen har ${fejl.length} problem(er), der skal løses. <a href="#indstillinger/data">Se valideringsrapporten</a>.`, 'roed'));
+  if (fejl.length) adv.push(advarselBoks(`Arbejdstidsfilen har ${fejl.length} problem(er), der skal løses. <a href="#data">Se valideringsrapporten</a>.`, 'roed'));
   const par = BEREGN.overlap(REG.aktive());
   for (const [a] of par.slice(0, 5)) { const r = DATA.find('Arbejdstid', a); adv.push(advarselBoks(`Overlappende arbejdsperioder ${U.fmtDato(r.dato)}. <button class="linkknap" data-h="ret-registrering" data-id="${r.id}">Ret registreringen</button>`)); }
   const mangler = REG.aktive().filter(r => r.mangler_tider);
@@ -2099,7 +2099,6 @@ SKÆRM.indstillinger = () => {
       <div class="felt"><label for="i-anl">Standardanledning</label><input id="i-anl" name="standard_anledning" list="i-anl-liste" value="${U.esc(m.standard_anledning || '')}"><datalist id="i-anl-liste">${DATA.anledninger().map(a => `<option value="${U.esc(a.navn)}">`).join('')}</datalist></div>
       <div class="felt" style="align-self:end"><button class="knap primaer" type="submit">Gem profil</button></div>
     </form>
-    <p class="lille daempet" style="margin:12px 0 0">Normtid pr. ugedag og startsaldo for timebalancen kommer i fase 2.</p>
   </div>
 
   <div class="kort" id="anledninger"><h2>Anledninger<span class="hoejre">Forslag ved registrering</span></h2>
@@ -5319,6 +5318,129 @@ function tegnUger() {
     <p class="lille daempet" style="margin:8px 0 0">Ugerne følger ISO 8601 (mandag–søndag). Normtid og forskel tæller til og med i dag og omfatter alt i ugen, også fravær. Historiske ugesummer kan importeres med en kolonne med ugenummer under Import.</p>`;
 }
 HANDLINGER['vis-uge'] = el => { LISTE.periode = 'selv'; LISTE.fra = el.dataset.dato; LISTE.til = U.datoPlus(el.dataset.dato, 6); LISTE.visning = 'reg'; UI.tegn(); };
+
+
+/* ================================================================
+   DATAFIL: egen side i menuen + automatisk lagring af indstillinger
+   ================================================================ */
+/* Fokus og scroll bevares, når siden tegnes igen efter en automatisk gemning */
+const tegnFase5 = UI.tegn;
+UI.tegn = () => {
+  const a = document.activeElement, id = a && a.id && document.getElementById('indhold')?.contains(a) ? a.id : null;
+  const sel = id && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
+  const y = window.scrollY;
+  const forrigeSide = UI._sidsteSide; UI._sidsteSide = DATA.åben() ? UI.side() : null;
+  tegnFase5();
+  if (forrigeSide === UI._sidsteSide) {
+    window.scrollTo(0, y);
+    if (id) { const e = document.getElementById(id); if (e && !document.querySelector('.dialog')) { e.focus({ preventScroll: true }); if (sel && typeof e.setSelectionRange === 'function') try { e.setSelectionRange(sel[0], sel[1]); } catch (x) { } } }
+  }
+};
+
+const DATAKORT = ['data', 'dropbox', 'data-cache'];
+function htmlTilDom(html) { const t = document.createElement('template'); t.innerHTML = html; return t.content; }
+const indstillingerFase5 = SKÆRM.indstillinger;
+SKÆRM.data = () => {
+  const dom = htmlTilDom(indstillingerFase5());
+  const st = GEM.status(), a = DATA.adapter;
+  const auto = a?.autogem;
+  const top = `<div class="kort"><h2>Arbejdstidsfilen</h2>
+    <div class="gitter" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px">
+      <div><div class="lbl lille daempet">Fil</div><div style="font-size:17px;font-weight:650;word-break:break-all">${U.esc(a?.dropbox ? a.sti : a?.navn || '')}</div></div>
+      <div><div class="lbl lille daempet">Lagring</div><div style="font-size:17px;font-weight:650">${U.esc(a?.type || '')}</div></div>
+      <div><div class="lbl lille daempet">Automatisk lagring</div><div style="font-size:17px;font-weight:650">${auto ? '<span style="color:var(--ok)">Til</span>' : '<span style="color:var(--gul)">Ikke mulig</span>'}</div></div>
+      <div><div class="lbl lille daempet">Status</div><div style="font-size:17px;font-weight:650">${U.esc(st.tekst)}</div><div class="lille daempet">${st.tid ? U.esc(U.fmtTidspunkt(st.tid)) : ''}</div></div>
+    </div>
+    <p class="lille daempet" style="margin:12px 0 0">${auto
+      ? 'Alle ændringer, også indstillinger, gemmes automatisk i filen ca. 1,5 sekund efter, du har rettet noget. Knappen "Gem nu" er kun til, hvis du vil være helt sikker.'
+      : 'Denne browser kan ikke gemme direkte i filen, så ændringer gemmes som en ny fil (download). Vil du have automatisk lagring, så brug Chrome eller Edge på en computer, eller gem filen direkte på Dropbox nedenfor.'}</p></div>`;
+  // Undgå dobbelte knapper: rydning og eksport står i kortet "Dine data"
+  const dk = dom.querySelector('#data');
+  if (dk) { const h = [...dk.querySelectorAll('h3')].find(x => x.textContent.trim() === 'Lokal cache'); if (h) { let n = h.nextElementSibling; while (n) { const næste = n.nextElementSibling; n.remove(); n = næste; } h.remove(); } dk.querySelector('[data-h=eksporter-alt]')?.remove(); }
+  const kort = DATAKORT.map(id => dom.querySelector('#' + id)).filter(Boolean);
+  const div = document.createElement('div'); kort.forEach(k => div.appendChild(k));
+  // Overskriften "Data og lagring" er nu sidens overskrift; kortet hedder "Fil og backup"
+  return top + div.innerHTML.replace('<h2>Data og lagring</h2>', '<h2>Fil, validering og backup</h2>');
+};
+SKÆRM.efter_data = async () => {
+  const mappe = await IDB.hent('backupMappe').catch(() => null);
+  const mn = document.getElementById('backupmappe-navn'); if (mn && mappe) mn.textContent = 'Backupmappe: ' + mappe.name;
+  const liste = await BACKUP.liste().catch(() => []);
+  const bl = document.getElementById('backupliste');
+  if (bl) bl.innerHTML = liste.length ? `<div class="tabelboks"><table><thead><tr><th>Tidspunkt</th><th>Årsag</th><th>Fil</th><th class="n">Størrelse</th><th></th></tr></thead><tbody>${liste.map(b => `<tr><td>${U.esc(U.fmtTidspunkt(b.tid))}</td><td>${U.esc(b.årsag || '')}</td><td class="lille daempet">${U.esc(b.filnavn || '')}</td><td class="n">${Math.ceil(b.størrelse / 1024)} kB</td><td class="n" style="white-space:nowrap"><button class="knap lille" data-h="backup-hent" data-id="${b.id}">Download</button> <button class="knap lille" data-h="backup-gendan" data-id="${b.id}">Gendan</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="daempet lille" style="margin:0">Ingen backups i browseren endnu.</p>';
+  const e = document.getElementById('dbx-status'); if (e) e.textContent = (await DROPBOX.loggetInd()) ? 'Logget ind' : 'Ikke logget ind';
+};
+SKÆRM.indstillinger = () => {
+  const sub = location.hash.split('/')[1] || '';
+  if (['data', 'dropbox', 'data-cache'].includes(sub)) { setTimeout(() => { location.hash = '#data'; }, 0); return ''; }
+  const dom = htmlTilDom(indstillingerFase5());
+  DATAKORT.forEach(id => dom.querySelector('#' + id)?.remove());
+  const div = document.createElement('div'); div.appendChild(dom);
+  const note = `<div style="margin-bottom:14px">${advarselBoks('Indstillinger gemmes automatisk, når du forlader et felt. Fil, Dropbox, backup og eksport finder du under <a href="#data">Datafil</a> i menuen.', 'blaa')}</div>`;
+  return note + div.innerHTML;
+};
+
+/* Automatisk lagring af formularer: gem, når et felt forlades */
+function autoGem(form, gem) {
+  if (!form) return;
+  form.querySelectorAll('button[type=submit]').forEach(b => { const f = b.closest('.felt'); (f && f.children.length === 1 ? f : b).style.display = 'none'; });
+  const kvit = document.createElement('span'); kvit.className = 'lille daempet autogem'; kvit.setAttribute('aria-live', 'polite');
+  form.appendChild(kvit);
+  const kør = () => { const r = gem(); if (r === true) { kvit.textContent = '✓ Gemt'; clearTimeout(kvit._t); kvit._t = setTimeout(() => { kvit.textContent = ''; }, 2500); } else if (typeof r === 'string') { kvit.innerHTML = `<span style="color:var(--roed)">${U.esc(r)}</span>`; } };
+  // Gem efter feltskiftet, så fokus kan flyttes til det nye felt, når siden tegnes igen
+  form.addEventListener('change', e => { if (e.target.matches('input,select,textarea')) setTimeout(kør, 0); });
+  form.onsubmit = e => { e.preventDefault(); kør(); };
+}
+const efterIndstillingerFase5 = SKÆRM.efter_indstillinger;
+SKÆRM.efter_indstillinger = async () => {
+  const ind = document.getElementById('indhold');
+  if (!ind.innerHTML.trim()) return; // siden er ved at blive sendt videre til Datafil
+  const p = efterIndstillingerFase5();
+  autoGem(ind.querySelector('[data-form=profil]'), () => {
+    const fd = Object.fromEntries(new FormData(ind.querySelector('[data-form=profil]')));
+    for (const k of ['standard_start', 'standard_slut']) { if (fd[k] && !U.parseTid(fd[k])) return `Tidspunktet "${fd[k]}" kan ikke læses. Skriv fx 9.00.`; fd[k] = fd[k] ? U.parseTid(fd[k]) : null; }
+    if (fd.standard_pause_min !== '' && isNaN(Number(fd.standard_pause_min))) return 'Pausen skal være et antal minutter.';
+    fd.standard_pause_min = fd.standard_pause_min === '' ? null : Number(fd.standard_pause_min);
+    DATA.sætEnkelt('Medarbejder', fd);
+    return true;
+  });
+  autoGem(ind.querySelector('[data-form=saldo]'), () => {
+    const d = ind.querySelector('#s-dato').value, v = ind.querySelector('#s-min').value.trim().replace('−', '-');
+    const neg = v.startsWith('-'), m = v.replace(/^[-+]/, '') === '' ? 0 : U.parseVarighed(v.replace(/^[-+]/, ''));
+    if (!U.erGyldigDato(d)) return 'Vælg en gyldig startdato.';
+    if (m == null) return 'Startsaldoen kan ikke læses. Skriv fx 4:00 eller -2:30.';
+    DATA.sætIndstilling('startsaldo_dato', d); DATA.sætIndstilling('startsaldo_min', neg ? -m : m);
+    return true;
+  });
+  // Normtid og genetillægsregler gemmes stadig med en knap: de får en gyldighedsdato og bliver en ny version
+  const nf = ind.querySelector('[data-form=normtid] button[type=submit]'); if (nf) nf.textContent = 'Gem som ny normtid fra datoen';
+  return p;
+};
+const efterFerieFase5 = SKÆRM.efter_ferie;
+SKÆRM.efter_ferie = () => {
+  efterFerieFase5();
+  const f = document.querySelector('[data-form=ferie]');
+  autoGem(f, () => {
+    const tal = id => { const v = String(f.querySelector(id).value).trim().replace(/\./g, '').replace(',', '.'); const n = v === '' ? 0 : Number(v); return Number.isFinite(n) ? n : null; };
+    const vals = { dage_pr_aar: tal('#fe-dage'), startsaldo: tal('#fe-saldo'), feriefridage: tal('#fe-ff'), feriefridage_start: tal('#fe-ffs') };
+    if (Object.values(vals).some(v => v == null || v < -100 || v > 400)) return 'Skriv tal, fx 25 eller 2,5.';
+    const fra = f.querySelector('#fe-fra').value;
+    FERIE.sæt({ ...vals, optjening: f.querySelector('#fe-opt').value, ferieaar_start: +f.querySelector('#fe-start').value, startdato: U.erGyldigDato(fra) ? fra : null });
+    return true;
+  });
+};
+
+/* Menu: Datafil før Indstillinger. Filnavnet i topbjælken fører hertil */
+IKON.data = '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>';
+SIDER.splice(SIDER.findIndex(s => s.id === 'indstillinger'), 0, { id: 'data', navn: 'Datafil', ikon: 'data' });
+const tegnStatusFase5 = UI.tegnStatus;
+UI.tegnStatus = () => {
+  tegnStatusFase5();
+  const fs = document.getElementById('filstatus'); if (!fs || !DATA.åben()) return;
+  const n = fs.querySelector('.navn'); if (n && !n.closest('a')) { const l = document.createElement('a'); l.href = '#data'; l.title = 'Datafil og lagring'; l.style.color = 'inherit'; n.replaceWith(l); l.appendChild(n); }
+};
+const mobilmenuFase5 = HANDLINGER.mobilmenu;
+HANDLINGER.mobilmenu = () => { mobilmenuFase5(); const g = document.querySelector('.dialog .gitter'); if (g) g.insertAdjacentHTML('afterbegin', `<a class="knap stor" href="#data">${ikon('data')}Datafil</a>`); };
 
 /* ================================================================
    OPSTART
