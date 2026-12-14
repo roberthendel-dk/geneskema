@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<title>Tests – Arbejdstid &amp; Genetillæg</title>
+<style>
+body{font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;margin:24px;color:#16202e}
+h1{font-size:20px}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #e3e6eb;padding:5px 8px;text-align:left;vertical-align:top}
+.ok{color:#15803d;font-weight:600}.fejl{color:#b91c1c;font-weight:600}.gruppe td{background:#f5f6f8;font-weight:650}
+iframe{width:1px;height:1px;border:0;position:absolute;left:-9999px}
+pre{margin:0;white-space:pre-wrap;font-size:12px;color:#b91c1c}
+</style>
+</head>
+<body>
+<h1>Automatiske tests</h1>
+<p id="opsummering">Kører …</p>
+<table><thead><tr><th>Test</th><th>Resultat</th></tr></thead><tbody id="resultater"></tbody></table>
+<iframe id="app" src="index.html?test"></iframe>
+<script>
+'use strict';
+const tests = [];
+let gruppe = '';
+const g = navn => tests.push({ gruppe: navn });
+const t = (navn, fn) => tests.push({ navn, fn });
+class AssertFejl extends Error {}
+const ens = (a, b, tekst = '') => { const A = JSON.stringify(a), B = JSON.stringify(b); if (A !== B) throw new AssertFejl(`${tekst} Forventet ${B}, fik ${A}`); };
+const sand = (v, tekst = 'Forventede sand') => { if (!v) throw new AssertFejl(tekst); };
+const vent = ms => new Promise(r => setTimeout(r, ms));
+async function ventTil(fn, ms = 4000) { const s = Date.now(); while (Date.now() - s < ms) { if (await fn()) return true; await vent(20); } throw new AssertFejl('Tidsudløb'); }
+
+function definer(W) {
+  const { U, TID, BEREGN, ZIP, XLSX, MODEL, DATA, GEM, FIL, BACKUP, IDB, SKEMA, PANEL } = W.GS;
+  const nyModelBytes = async (fn) => {
+    const m = DATA.nyModel({ navn: 'Test Testesen', medarbejdernummer: '0123' });
+    if (fn) fn(m.tabeller);
+    const gemt = { t: DATA.tabeller, m: DATA.meta, a: DATA.adapter, e: DATA.ekstra, u: DATA.ukendteArk };
+    DATA.tabeller = m.tabeller; DATA.meta = m.meta; DATA.ekstra = {}; DATA.ukendteArk = [];
+    const { bytes } = await DATA.tilBytes();
+    DATA.tabeller = gemt.t; DATA.meta = gemt.m; DATA.adapter = gemt.a; DATA.ekstra = gemt.e; DATA.ukendteArk = gemt.u;
+    return bytes;
+  };
+  const arb = (dato, s, e, extra = {}) => ({ id: U.id('arb'), dato, start_dato: dato, start_tid: s, slut_dato: e <= s ? U.datoPlus(dato, 1) : dato, slut_tid: e, version: 1, ...extra });
+  const åbnMock = async (bytes) => { await IDB.ryd(); const m = new W.GS.MockAdapter(bytes); await FIL.åbnBytes(bytes, m, (await m.laes()).meta); return m; };
+  const ventGemt = () => ventTil(() => !DATA.aendret && !GEM.travl());
+
+  g('Hjælpefunktioner');
+  t('parseTid tolker danske skrivemåder', () => {
+    ens(['9', '930', '0930', '9.30', '9:30', '21,15', '24', '7:05:00', '25', '9.75', ''].map(U.parseTid), ['09:00', '09:30', '09:30', '09:30', '09:30', '21:15', '00:00', '07:05', null, null, null]);
+  });
+  t('parseVarighed', () => ens(['7:24', '7,4', '7.5', '450m', '8', 'x'].map(U.parseVarighed), [444, 444, 450, 450, 480, null]));
+  t('parseDato', () => ens(['14-12-2026', '14.12.26', '2026-12-14', '31.02.2026', '1/2/2026'].map(U.parseDato), ['2026-12-14', '2026-12-14', '2026-12-14', null, '2026-02-01']));
+  t('ISO-ugenumre og mandag som første ugedag', () => {
+    ens(U.isoUge('2026-12-28'), { aar: 2026, uge: 53 }); ens(U.isoUge('2027-01-03'), { aar: 2026, uge: 53 }); ens(U.isoUge('2024-12-30'), { aar: 2025, uge: 1 });
+    ens(U.ugedag('2026-12-14'), 1); ens(U.ugedag('2026-12-20'), 7); ens(U.mandag('2026-12-20'), '2026-12-14');
+  });
+  t('datoPlus over måneds-, års- og skuddagsskifte', () => ens([U.datoPlus('2026-12-31', 1), U.datoPlus('2028-02-28', 1), U.datoPlus('2026-03-01', -1)], ['2027-01-01', '2028-02-29', '2026-02-28']));
+  t('ULID er unikke og har præfiks', () => { const s = new Set(Array.from({ length: 2000 }, () => U.id('arb'))); ens(s.size, 2000); sand(/^arb_[0-9A-HJKMNP-TV-Z]{26}$/.test([...s][0])); });
+
+  g('Tid i Europe/Copenhagen');
+  t('Forskydning sommer og vinter', () => { ens(TID.offsetFor('2026-07-01', '12:00'), '+02:00'); ens(TID.offsetFor('2026-12-14', '12:00'), '+01:00'); });
+  t('Nat til sommertid (29.3.2026) 22–06 = 7 faktiske timer', () => { const r = arb('2026-03-28', '22:00', '06:00'); ens(BEREGN.brutto(r), 420); ens(BEREGN.vaegur(r), 480); sand(BEREGN.tidsskifte(r)); });
+  t('Nat til vintertid (25.10.2026) 22–06 = 9 faktiske timer', () => { const r = arb('2026-10-24', '22:00', '06:00'); ens(BEREGN.brutto(r), 540); ens(BEREGN.vaegur(r), 480); });
+  t('Tidsstempel og tilbage', () => { const e = TID.tilEpoch('2026-12-14', '21:54'); ens(TID.dele(e), { dato: '2026-12-14', tid: '21:54' }); });
+
+  g('Effektiv arbejdstid');
+  t('09.00–17.30 med 30 min ubetalt pause = 8 timer', () => ens(BEREGN.effektiv(arb('2026-12-14', '09:00', '17:30', { pause_min: 30 })), 480));
+  t('Over midnat 22.00–06.00 = 8 timer', () => ens(BEREGN.effektiv(arb('2026-12-14', '22:00', '06:00')), 480));
+  t('Over årsskifte', () => ens(BEREGN.effektiv(arb('2026-12-31', '22:00', '02:00')), 240));
+  t('Pause med tidspunkt trækkes fra, betalt pause gør ikke', () => {
+    const r = arb('2026-12-14', '12:00', '21:30');
+    const p = [{ start_dato: '2026-12-14', start_tid: '19:00', slut_dato: '2026-12-14', slut_tid: '19:30', betalt: false }, { start_dato: '2026-12-14', start_tid: '15:00', slut_dato: '2026-12-14', slut_tid: '15:15', betalt: true }];
+    ens(BEREGN.effektiv(r, p), 540);
+  });
+  t('Kun samlet varighed', () => ens(BEREGN.effektiv({ dato: '2026-12-14', varighed_min: 444 }), 444));
+  t('Overlap findes, tilstødende perioder er ikke overlap', () => {
+    const a = arb('2026-12-14', '09:00', '12:00'), b = arb('2026-12-14', '12:00', '15:00'), c = arb('2026-12-14', '14:00', '16:00');
+    ens(BEREGN.overlap([a, b, c]).length, 1); ens(BEREGN.overlap([a, b, c])[0], [b.id, c.id]);
+  });
+
+  g('Registreringsformular');
+  t('Slut før start betyder næste dag', () => {
+    const b = PANEL.beregn({ dato: '2026-12-14', start: '22', slut: '2', pause: '', pauser: [] });
+    ens(b.fejl, []); ens(b.r.slut_dato, '2026-12-15'); ens(b.eff, 240);
+  });
+  t('Fejl ved manglende sluttidspunkt og ens tider', () => {
+    sand(PANEL.beregn({ dato: '2026-12-14', start: '9', slut: '', pauser: [] }).fejl.some(f => f.includes('mangler et sluttidspunkt')));
+    sand(PANEL.beregn({ dato: '2026-12-14', start: '9', slut: '9', pauser: [] }).fejl.length > 0);
+  });
+  t('Pause uden for perioden afvises', () => sand(PANEL.beregn({ dato: '2026-12-14', start: '9', slut: '12', pauser: [{ start: '13', slut: '13.30' }] }).fejl.some(f => f.includes('uden for'))));
+  t('Pause efter midnat i en nattevagt', () => { const b = PANEL.beregn({ dato: '2026-12-14', start: '22', slut: '6', pause: '', pauser: [{ start: '2', slut: '2.30' }] }); ens(b.fejl, []); ens(b.eff, 450); ens(b.pauser[0].start_dato, '2026-12-15'); });
+  t('Kun varighed giver ikke pause og markeres', () => { const b = PANEL.beregn({ dato: '2026-12-14', kunVarighed: true, varighed: '7,4', pause: '30', pauser: [] }); ens(b.eff, 444); sand(b.r.mangler_tider); });
+
+  g('ZIP og XLSX');
+  t('ZIP rundtur med danske tegn', async () => {
+    const z = await ZIP.skriv([{ navn: 'a/æøå.txt', data: 'Blåbærgrød 🫐' }, { navn: 'b.bin', data: new Uint8Array([0, 1, 2, 255]) }]);
+    const ud = await ZIP.læs(z);
+    ens(new TextDecoder().decode(ud['a/æøå.txt']), 'Blåbærgrød 🫐'); ens([...ud['b.bin']], [0, 1, 2, 255]);
+  });
+  t('Læser lønbilagsskabelonen (Excel-fil med delte strenge)', async () => {
+    const b = new Uint8Array(await (await fetch('skabelon/Genetillaeg-skabelon.xlsx')).arrayBuffer());
+    ens(await U.sha256(b), '9dfddba87366a3fc7a21a94951ab5c735ae463222cef7b644772e241141838dd');
+    const r = await XLSX.læs(b);
+    ens(r.ark.map(a => a.navn), ['Genetillaeg']);
+    ens(r.ark[0].rækker[0][0].v, 'Navn:'); ens(r.ark[0].rækker[10][6].v, 1030);
+    ens(r.ark[0].rækker[2][7].f, 'IF(G45=0,"",G11)');
+  });
+  t('Arbejdstidsfil: rundtur bevarer alle værdier', async () => {
+    const bytes = await nyModelBytes(tb => {
+      tb.Arbejdstid.push(arb('2026-12-14', '12:00', '21:30', { anledning: '=SUM(A1)', bemaerkning: 'Linje 1\nLinje 2 & <æøå>', konstitution: true, pause_min: 30, effektiv_min: 540, oprettet: '2026-12-14T21:54:00+01:00' }));
+      tb.Pauser.push({ id: 'pau_1', arbejde_id: 'x', start_dato: '2026-12-14', start_tid: '19:00', slut_dato: '2026-12-14', slut_tid: '19:30', varighed_min: 30, betalt: false, version: 1 });
+    });
+    const m = await MODEL.fraRå(await XLSX.læs(bytes));
+    ens(m.rapport.filter(r => r.niveau !== 'info'), []);
+    sand(!m.rapport.some(r => r.tekst.includes('uden for appen')), 'Kontrolsum skal stemme');
+    const r = m.tabeller.Arbejdstid[0];
+    ens([r.anledning, r.bemaerkning, r.konstitution, r.pause_min, r.start_tid, r.slut_dato, r.dato], ['=SUM(A1)', 'Linje 1\nLinje 2 & <æøå>', true, 30, '12:00', '2026-12-14', '2026-12-14']);
+    ens(m.tabeller.Medarbejder[0].medarbejdernummer, '0123');
+    ens(m.tabeller.Pauser[0].betalt, false);
+    ens(m.tabeller.Anledninger.length, 13);
+    sand(m.meta.fil_id && m.meta.skema_version === '1');
+  });
+  t('Formler skrives aldrig ud fra tekst', async () => {
+    const bytes = await nyModelBytes(tb => tb.Arbejdstid.push(arb('2026-12-14', '9:00', '17:00', { anledning: '=HYPERLINK("x")' })));
+    const xml = new TextDecoder().decode((await ZIP.læs(bytes))['xl/worksheets/sheet2.xml']);
+    sand(!xml.includes('<f>'), 'Ingen formel'); sand(xml.includes('=HYPERLINK(&quot;x&quot;)'));
+  });
+
+  g('Validering af fil redigeret i Excel');
+  const excelFil = async () => {
+    // En fil som Excel kunne have lavet: delte strenge, klokkeslæt som brøk, dato som tekst, ukendt ark og kolonne, række uden id, dobbelt id
+    const ss = ['id', 'dato', 'start_tid', 'slut_tid', 'anledning', 'Min note', 'arb_A', 'Møde', 'Ny række', 'Mit ark', 'Sum'];
+    const si = s => ss.indexOf(s);
+    const c = (r, v) => typeof v === 'number' ? `<c r="${r}"><v>${v}</v></c>` : `<c r="${r}" t="s"><v>${si(v)}</v></c>`;
+    const sheet1 = `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
+      <row r="1">${c('A1', 'id')}${c('B1', 'dato')}${c('C1', 'start_tid')}${c('D1', 'slut_tid')}${c('E1', 'anledning')}${c('F1', 'Min note')}</row>
+      <row r="2">${c('A2', 'arb_A')}<c r="B2" t="inlineStr"><is><t>14-12-2026</t></is></c><c r="C2"><v>0.395833333333333</v></c><c r="D2"><v>0.708333333333333</v></c>${c('E2', 'Møde')}<c r="F2" t="str"><f>1+1</f><v>2</v></c></row>
+      <row r="3">${c('A3', 'arb_A')}<c r="B3"><v>46370</v></c></row>
+      <row r="4"><c r="B4"><v>46371</v></c>${c('E4', 'Ny række')}</row></sheetData></worksheet>`;
+    const sheet2 = `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1">${c('A1', 'Sum')}</row><row r="2"><c r="A2"><f>SUM(1,2)</f><v>3</v></c></row></sheetData></worksheet>`;
+    return ZIP.skriv([
+      { navn: '[Content_Types].xml', data: '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>' },
+      { navn: 'xl/workbook.xml', data: '<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Arbejdstid" sheetId="1" r:id="rId1"/><sheet name="Mit ark" sheetId="2" r:id="rId2"/></sheets></workbook>' },
+      { navn: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="x" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="x" Target="/xl/worksheets/sheet2.xml"/></Relationships>' },
+      { navn: 'xl/sharedStrings.xml', data: `<?xml version="1.0"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${ss.map(s => `<si><t>${s}</t></si>`).join('')}</sst>` },
+      { navn: 'xl/worksheets/sheet1.xml', data: sheet1 }, { navn: 'xl/worksheets/sheet2.xml', data: sheet2 },
+    ]);
+  };
+  t('Delte strenge, klokkeslæt som brøk og dato som tekst', async () => {
+    const m = await MODEL.fraRå(await XLSX.læs(await excelFil()));
+    const r = m.tabeller.Arbejdstid[0];
+    ens([r.id, r.dato, r.start_tid, r.slut_tid, r.anledning], ['arb_A', '2026-12-14', '09:30', '17:00', 'Møde']);
+    ens(m.tabeller.Arbejdstid[1].dato, '2026-12-14'); ens(m.tabeller.Arbejdstid[2].dato, '2026-12-15');
+  });
+  t('Rapporten finder manglende id, dobbelt id, ukendt ark, ukendt kolonne og manglende ark', async () => {
+    const m = await MODEL.fraRå(await XLSX.læs(await excelFil()));
+    const koder = m.rapport.map(r => r.kode).filter(Boolean);
+    sand(koder.includes('mangler_id') && koder.includes('dublet_id'));
+    sand(m.rapport.some(r => r.tekst.includes('"Mit ark"')), 'ukendt ark');
+    sand(m.rapport.some(r => r.tekst.includes('Min note')), 'ukendt kolonne');
+    sand(m.rapport.some(r => r.tekst.includes('"Pauser" manglede')), 'manglende ark');
+  });
+  t('Ukendte ark, kolonner og formler bevares ved gem', async () => {
+    const m = await MODEL.fraRå(await XLSX.læs(await excelFil()));
+    const bytes = await XLSX.skriv(MODEL.tilArk(m.tabeller, m.ekstra, m.ukendteArk));
+    const r = await XLSX.læs(bytes);
+    const mit = r.ark.find(a => a.navn === 'Mit ark');
+    ens(mit.rækker[1][0], { v: 3, type: 'n', f: 'SUM(1,2)' });
+    const arbArk = r.ark.find(a => a.navn === 'Arbejdstid');
+    sand(arbArk.rækker[0].some(c => c && c.v === 'Min note'), 'ekstra kolonne findes');
+    const m2 = await MODEL.fraRå(r);
+    ens(m2.tabeller.Arbejdstid[0]._ekstra['Min note'], { f: '1+1', v: '2' });
+  });
+  t('Nyere skemaversion åbnes skrivebeskyttet', async () => {
+    const bytes = await nyModelBytes();
+    const r = await XLSX.læs(bytes);
+    const meta = r.ark.find(a => a.navn === 'Metadata');
+    const i = meta.rækker.findIndex(x => x[0]?.v === 'skema_version'); meta.rækker[i][1] = { v: '99' };
+    const m = await MODEL.fraRå({ ark: r.ark });
+    sand(m.rapport.some(x => x.kode === 'nyere_skema'));
+  });
+
+  g('Fletning ved ændringer på flere enheder');
+  const rk = (id, v, ekstra = {}) => ({ id, version: v, anledning: 'a' + v, ...ekstra });
+  const tab = (rows) => ({ Arbejdstid: rows });
+  t('Ændring kun lokalt eller kun eksternt flettes automatisk', () => {
+    const b = tab([rk('1', 1), rk('2', 1)]);
+    const r = W.GS.flet(b, tab([rk('1', 2), rk('2', 1)]), tab([rk('1', 1), rk('2', 3)]));
+    ens(r.konflikter, []); ens(r.resultat.Arbejdstid.map(x => x.version), [2, 3]);
+  });
+  t('Samme række ændret begge steder giver konflikt', () => {
+    const r = W.GS.flet(tab([rk('1', 1)]), tab([rk('1', 2, { anledning: 'x' })]), tab([rk('1', 2, { anledning: 'y' })]));
+    ens(r.konflikter.length, 1); ens(r.konflikter[0].nøgle, '1');
+  });
+  t('Ens ændring begge steder er ikke en konflikt', () => ens(W.GS.flet(tab([rk('1', 1)]), tab([rk('1', 2)]), tab([rk('1', 2)])).konflikter, []));
+  t('Nye rækker fra begge sider bevares', () => ens(W.GS.flet(tab([]), tab([rk('a', 1)]), tab([rk('b', 1)])).resultat.Arbejdstid.map(x => x.id).sort(), ['a', 'b']));
+  t('Række slettet i Excel og uændret lokalt fjernes', () => ens(W.GS.flet(tab([rk('1', 1)]), tab([rk('1', 1)]), tab([])).resultat.Arbejdstid, []));
+  t('Række slettet i Excel men ændret lokalt giver konflikt', () => ens(W.GS.flet(tab([rk('1', 1)]), tab([rk('1', 2)]), tab([])).konflikter.length, 1));
+
+  g('Lagring med test-adapter');
+  t('Ændring gemmes automatisk', async () => {
+    const m = await åbnMock(await nyModelBytes());
+    DATA.opret('Arbejdstid', arb('2026-12-14', '09:00', '17:00'));
+    sand(DATA.aendret);
+    await ventGemt();
+    ens(m.skrivninger, 1); ens(GEM.status().tekst, 'Alle ændringer gemt');
+    const igen = await MODEL.fraRå(await XLSX.læs(m.bytes));
+    ens(igen.tabeller.Arbejdstid.length, 1); ens(igen.meta.fil_revision, '2');
+    sand(igen.tabeller['Ændringslog'].some(l => l.handling === 'opret' && l.ark === 'Arbejdstid'));
+  });
+  t('Skrivefejl: ændringer bevares og status viser fejl', async () => {
+    const m = await åbnMock(await nyModelBytes());
+    m.fejl = 'Disken er fuld';
+    W.GS.UI.besked = () => { };
+    DATA.opret('Arbejdstid', arb('2026-12-14', '09:00', '17:00'));
+    await ventTil(() => GEM.status().tekst === 'Ændringer ikke gemt');
+    sand(DATA.aendret); ens(m.skrivninger, 0);
+    await ventTil(async () => (await IDB.hent('arbejdskopi'))?.tabeller?.Arbejdstid?.length === 1);
+    m.fejl = null; ens(await GEM.gem(), true); sand(!DATA.aendret); ens(m.skrivninger, 1);
+    ens(await IDB.hent('arbejdskopi'), undefined);
+  });
+  t('Ekstern ændring flettes ind før gem', async () => {
+    const start = await nyModelBytes();
+    const m = await åbnMock(start);
+    const ekst = await MODEL.fraRå(await XLSX.læs(start));
+    ekst.tabeller.Medarbejder[0].navn = 'Ændret andetsteds';
+    ekst.tabeller.Arbejdstid.push(arb('2026-12-01', '08:00', '16:00'));
+    m.eksternÆndring(await XLSX.skriv(MODEL.tilArk(ekst.tabeller, {}, [])));
+    DATA.opret('Arbejdstid', arb('2026-12-14', '09:00', '17:00'));
+    await ventGemt();
+    const r = await MODEL.fraRå(await XLSX.læs(m.bytes));
+    ens(r.tabeller.Arbejdstid.length, 2); ens(r.tabeller.Medarbejder[0].navn, 'Ændret andetsteds');
+  });
+  t('Konflikt: brugerens valg bliver gemt', async () => {
+    const r0 = arb('2026-12-14', '09:00', '17:00', { anledning: 'Oprindelig' });
+    const start = await nyModelBytes(tb => tb.Arbejdstid.push(r0));
+    const m = await åbnMock(start);
+    const ekst = await MODEL.fraRå(await XLSX.læs(start));
+    Object.assign(ekst.tabeller.Arbejdstid[0], { anledning: 'Fra den anden computer', version: 2 });
+    m.eksternÆndring(await XLSX.skriv(MODEL.tilArk(ekst.tabeller, {}, [])));
+    let set = null;
+    W.GS.UI.løsKonflikter = async k => { set = k; return { ['Arbejdstid|' + r0.id]: 'ekstern' }; };
+    DATA.ret('Arbejdstid', r0.id, { anledning: 'Herfra' });
+    await ventGemt();
+    ens(set.length, 1);
+    const r = await MODEL.fraRå(await XLSX.læs(m.bytes));
+    ens(r.tabeller.Arbejdstid[0].anledning, 'Fra den anden computer');
+  });
+  t('Uden lokale ændringer indlæses en ekstern ændring direkte', async () => {
+    const start = await nyModelBytes();
+    const m = await åbnMock(start);
+    const ekst = await MODEL.fraRå(await XLSX.læs(start));
+    ekst.tabeller.Arbejdstid.push(arb('2026-12-02', '08:00', '16:00'));
+    m.eksternÆndring(await XLSX.skriv(MODEL.tilArk(ekst.tabeller, {}, [])));
+    await GEM.kontrollérEkstern();
+    ens(DATA.aktive('Arbejdstid').length, 1); ens(m.skrivninger, 0);
+  });
+  t('Ikke-gemte ændringer fra browseren tilbydes ved genåbning', async () => {
+    const start = await nyModelBytes();
+    const m = await åbnMock(start);
+    m.fejl = 'offline';
+    DATA.opret('Arbejdstid', arb('2026-12-14', '10:00', '12:00'));
+    await ventTil(() => GEM.status().tekst === 'Ændringer ikke gemt');
+    await ventTil(async () => (await IDB.hent('arbejdskopi'))?.tabeller?.Arbejdstid?.length === 1);
+    DATA.luk();
+    W.GS.UI.bekræft = async () => true;
+    const m2 = new W.GS.MockAdapter(start);
+    await FIL.åbnBytes(start, m2, (await m2.laes()).meta);
+    ens(DATA.aktive('Arbejdstid').length, 1); sand(DATA.aendret);
+    await ventGemt(); ens(m2.skrivninger, 1);
+  });
+  t('Id-fejl rettes kun efter godkendelse og logges', async () => {
+    const m = await MODEL.fraRå(await XLSX.læs(await excelFil()));
+    await IDB.ryd(); DATA.indlæs(m, new W.GS.MockAdapter(new Uint8Array()), {});
+    const n = FIL.retIdFejl();
+    ens(n, 2);
+    const ids = DATA.tabeller.Arbejdstid.map(r => r.id);
+    ens(new Set(ids).size, 3); sand(DATA.tabeller['Ændringslog'].filter(l => l.handling === 'id').length === 2);
+    DATA.adapter = null; DATA.luk();
+  });
+
+  g('Backup');
+  t('Ens backup gemmes ikke to gange, og der beholdes højst 15', async () => {
+    await IDB.ryd();
+    const b = await nyModelBytes();
+    sand(await BACKUP.gemLokal(b, 'x', 'test')); ens(await BACKUP.gemLokal(b, 'x', 'test'), null);
+    for (let i = 0; i < 20; i++) await BACKUP.gemLokal(new Uint8Array([i]), 'x', 'test');
+    ens((await BACKUP.liste()).length, 15);
+  });
+  t('Gendannelse erstatter data, bevarer fil-id og gemmer', async () => {
+    const tom = await nyModelBytes();
+    const m = await åbnMock(tom);
+    const filId = DATA.meta.fil_id;
+    DATA.opret('Arbejdstid', arb('2026-12-14', '09:00', '17:00')); await ventGemt();
+    const liste = await BACKUP.liste();
+    const første = liste[liste.length - 1];
+    ens(await BACKUP.gendan(første.id), true);
+    ens(DATA.aktive('Arbejdstid').length, 0); ens(DATA.meta.fil_id, filId);
+    sand(DATA.tabeller['Ændringslog'].some(l => l.handling === 'gendan'));
+    sand(W.GS.HENT.sidste.navn.startsWith('Arbejdstid_backup_'), 'backup før gendannelse');
+  });
+
+  g('Datalager');
+  t('Ret tæller version op og logger felter', async () => {
+    await åbnMock(await nyModelBytes());
+    const r = DATA.opret('Arbejdstid', arb('2026-12-14', '09:00', '17:00', { anledning: 'A' }));
+    DATA.ret('Arbejdstid', r.id, { anledning: 'B', bemaerkning: '  ' });
+    ens(r.version, 2); ens(r.bemaerkning, null);
+    const l = DATA.tabeller['Ændringslog'].filter(x => x.id === r.id && x.handling === 'ret');
+    ens(l.length, 1); ens(l[0].felter, 'anledning');
+    DATA.slet('Arbejdstid', r.id); ens(DATA.aktive('Arbejdstid').length, 0); ens(r.version, 3);
+    await ventGemt();
+  });
+  t('Uden åben fil kan der ikke registreres', async () => {
+    DATA.luk();
+    let fejl = null; try { DATA.opret('Arbejdstid', {}); } catch (e) { fejl = e.message; }
+    sand(fejl && fejl.includes('ingen åben arbejdstidsfil'));
+  });
+}
+
+async function kør() {
+  const W = document.getElementById('app').contentWindow;
+  await new Promise(r => { const tj = () => W.GS && W.GS.DATA ? r() : setTimeout(tj, 30); tj(); });
+  definer(W);
+  const tb = document.getElementById('resultater');
+  let ok = 0, fejl = 0;
+  const fejlliste = [];
+  for (const x of tests) {
+    if (x.gruppe) { tb.insertAdjacentHTML('beforeend', `<tr class="gruppe"><td colspan="2">${x.gruppe}</td></tr>`); gruppe = x.gruppe; continue; }
+    let res;
+    try { await x.fn(); res = '<span class="ok">Bestået</span>'; ok++; }
+    catch (e) { res = `<span class="fejl">Ikke bestået</span><pre>${String(e && e.stack || e).replace(/</g, '&lt;').slice(0, 600)}</pre>`; fejl++; fejlliste.push(gruppe + ' › ' + x.navn + ': ' + (e && e.message)); }
+    tb.insertAdjacentHTML('beforeend', `<tr><td>${x.navn}</td><td>${res}</td></tr>`);
+  }
+  document.getElementById('opsummering').innerHTML = `<b>${ok} bestået, ${fejl} ikke bestået</b> (${ok + fejl} tests) · ${new Date().toLocaleString('da-DK')}`;
+  window.TESTRESULTAT = { ok, fejl, fejlliste, i_alt: ok + fejl };
+  document.title = (fejl ? 'FEJL ' : 'OK ') + ok + '/' + (ok + fejl);
+}
+document.getElementById('app').addEventListener('load', kør);
+</script>
+</body>
+</html>

@@ -1,0 +1,2156 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="googlebot" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.dropboxapi.com https://content.dropboxapi.com; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Arbejdstid &amp; Genetillæg</title>
+<style>
+/* ================================================================
+   DESIGNTOKENS
+   ================================================================ */
+:root{
+  --menu:#0f1e36; --menu-tekst:#c7d0de; --menu-aktiv:#1c3155; --menu-daempet:#7d8ea9;
+  --bg:#f5f6f8; --flade:#fff; --flade-2:#f9fafb; --tekst:#16202e; --daempet:#5b6676; --linje:#e3e6eb; --input-linje:#cfd5dd;
+  --accent:#2563eb; --accent-hover:#1d4ed8; --accent-lys:#e8effd; --accent-tekst:#1e3a8a;
+  --ok:#15803d; --ok-lys:#e7f5ec; --gul:#a16207; --gul-lys:#fdf6e3; --gul-tekst:#713f12;
+  --orange:#c2410c; --orange-lys:#fdeee6; --roed:#b91c1c; --roed-lys:#fdecec; --roed-tekst:#7f1d1d;
+  --radius:10px; --radius-lille:8px;
+  --skygge:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+  --skygge-hoej:0 12px 40px rgba(16,24,40,.18);
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+:root[data-tema="moerk"]{
+  --menu:#0b1424; --menu-aktiv:#1a2a47; --bg:#0f1520; --flade:#172030; --flade-2:#1b2537; --tekst:#e6eaf1; --daempet:#9aa6b8;
+  --linje:#273247; --input-linje:#34425c; --accent:#5b8cff; --accent-hover:#7aa2ff; --accent-lys:#1d2c4d; --accent-tekst:#c9d8ff;
+  --ok:#4ade80; --ok-lys:#12301f; --gul:#facc15; --gul-lys:#33290c; --gul-tekst:#fde68a; --orange:#fb923c; --orange-lys:#3a1e0e;
+  --roed:#f87171; --roed-lys:#3b1414; --roed-tekst:#fecaca; --skygge:0 1px 2px rgba(0,0,0,.4); --skygge-hoej:0 12px 40px rgba(0,0,0,.5);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-tema="lys"]){
+    --menu:#0b1424; --menu-aktiv:#1a2a47; --bg:#0f1520; --flade:#172030; --flade-2:#1b2537; --tekst:#e6eaf1; --daempet:#9aa6b8;
+    --linje:#273247; --input-linje:#34425c; --accent:#5b8cff; --accent-hover:#7aa2ff; --accent-lys:#1d2c4d; --accent-tekst:#c9d8ff;
+    --ok:#4ade80; --ok-lys:#12301f; --gul:#facc15; --gul-lys:#33290c; --gul-tekst:#fde68a; --orange:#fb923c; --orange-lys:#3a1e0e;
+    --roed:#f87171; --roed-lys:#3b1414; --roed-tekst:#fecaca; --skygge:0 1px 2px rgba(0,0,0,.4); --skygge-hoej:0 12px 40px rgba(0,0,0,.5);
+  }
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ================================================================
+   GRUNDLAYOUT
+   ================================================================ */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--tekst);font:14px/1.45 var(--font);-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.skjult{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+nav.menu{background:var(--menu);color:var(--menu-tekst);padding:16px 10px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh}
+nav.menu .logo{color:#fff;font-weight:650;font-size:15px;padding:4px 10px 18px;line-height:1.25}
+nav.menu .logo small{display:block;font-weight:400;color:var(--menu-daempet);font-size:12px;margin-top:2px}
+nav.menu a{color:inherit;text-decoration:none;padding:8px 10px;border-radius:7px;display:flex;gap:10px;align-items:center}
+nav.menu a:hover{background:rgba(255,255,255,.06)}
+nav.menu a[aria-current="page"]{background:var(--menu-aktiv);color:#fff}
+nav.menu svg{width:17px;height:17px;flex:none;opacity:.9}
+nav.menu .bund{margin-top:auto;font-size:11.5px;color:var(--menu-daempet);padding:10px}
+main{min-width:0;display:flex;flex-direction:column}
+header.top{display:flex;align-items:center;gap:14px;padding:10px 24px;background:var(--flade);border-bottom:1px solid var(--linje);position:sticky;top:0;z-index:5;min-height:56px;flex-wrap:wrap}
+header.top h1{font-size:18px;margin:0;font-weight:650}
+.filstatus{margin-left:auto;display:flex;gap:10px;align-items:center;font-size:12.5px;color:var(--daempet);flex-wrap:wrap}
+.filstatus .navn{color:var(--tekst);font-weight:550}
+.prik{width:8px;height:8px;border-radius:50%;background:var(--daempet);display:inline-block;flex:none}
+.prik.ok{background:var(--ok)}.prik.arbejder{background:var(--accent)}.prik.advarsel{background:var(--gul)}.prik.fejl{background:var(--roed)}
+.indhold{padding:22px 24px 40px;display:grid;gap:18px;align-content:start}
+.bundmenu{display:none}
+
+/* ================================================================
+   KOMPONENTER
+   ================================================================ */
+.kort{background:var(--flade);border-radius:var(--radius);box-shadow:var(--skygge);padding:16px 18px;min-width:0}
+.kort h2{font-size:14px;margin:0 0 12px;font-weight:650;display:flex;align-items:center;gap:8px}
+.kort h2 .hoejre{margin-left:auto;font-weight:400;font-size:12.5px;color:var(--daempet)}
+.kort h3{font-size:13px;margin:16px 0 8px;font-weight:650}
+.gitter{display:grid;gap:18px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tal{font-size:24px;font-weight:650;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.etiket{font-size:12px;color:var(--daempet)}
+.daempet{color:var(--daempet)}.lille{font-size:12px}.mono{font-family:var(--mono);font-size:12px}
+.raekke{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.raekke.tæt{gap:6px}
+.spring{margin-left:auto}
+.knap{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--linje);background:var(--flade);color:var(--tekst);padding:8px 12px;border-radius:8px;font:inherit;font-weight:550;cursor:pointer;text-decoration:none;white-space:nowrap;min-height:36px}
+.knap:hover{background:var(--flade-2)}
+.knap:disabled{opacity:.5;cursor:not-allowed}
+.knap.primaer{background:var(--accent);border-color:var(--accent);color:#fff}.knap.primaer:hover{background:var(--accent-hover)}
+.knap.fare{color:var(--roed)}
+.knap.stor{padding:11px 16px;font-size:15px}
+.knap.lille{padding:4px 9px;font-size:12.5px;min-height:28px}
+.knap.ikon{padding:6px;min-height:30px}
+.knap svg{width:16px;height:16px;flex:none}
+.linkknap{background:none;border:0;color:var(--accent);font:inherit;cursor:pointer;padding:0;text-decoration:underline}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:600;color:var(--daempet);font-size:12px;padding:7px 8px;border-bottom:1px solid var(--linje);white-space:nowrap}
+th.sorterbar{cursor:pointer;user-select:none}th.sorterbar:hover{color:var(--tekst)}
+td{padding:7px 8px;border-bottom:1px solid var(--linje);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.slettet td{opacity:.45;text-decoration:line-through}
+tbody tr:hover{background:var(--flade-2)}
+tfoot td{font-weight:650;border-bottom:0}
+.tabelboks{overflow-x:auto}
+.maerke{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.m-ok{background:var(--ok-lys);color:var(--ok)}.m-gul{background:var(--gul-lys);color:var(--gul)}.m-orange{background:var(--orange-lys);color:var(--orange)}
+.m-roed{background:var(--roed-lys);color:var(--roed)}.m-blaa{background:var(--accent-lys);color:var(--accent)}.m-graa{background:var(--flade-2);color:var(--daempet);border:1px solid var(--linje)}
+.advarsel{display:flex;gap:10px;padding:10px 12px;border-radius:8px;font-size:13px;align-items:flex-start}
+.advarsel svg{width:17px;height:17px;flex:none;margin-top:1px}
+.a-gul{background:var(--gul-lys);color:var(--gul-tekst)}.a-roed{background:var(--roed-lys);color:var(--roed-tekst)}.a-blaa{background:var(--accent-lys);color:var(--accent-tekst)}.a-ok{background:var(--ok-lys);color:var(--ok)}
+.felt{display:grid;gap:5px;min-width:0}
+.felt>label,.felt>.lbl{font-size:12.5px;font-weight:600;color:var(--daempet)}
+.felt .hjaelp{font-size:12px;color:var(--daempet)}
+.felt .fejltekst{font-size:12px;color:var(--roed)}
+input,select,textarea{font:inherit;padding:8px 10px;border:1px solid var(--input-linje);border-radius:8px;background:var(--flade);color:var(--tekst);width:100%;min-height:36px}
+input[type=checkbox],input[type=radio]{width:auto;min-height:0;accent-color:var(--accent)}
+input[aria-invalid="true"]{border-color:var(--roed)}
+textarea{min-height:64px;resize:vertical}
+.afkryds{display:flex;gap:8px;align-items:center;font-size:13.5px}
+details.fold>summary{cursor:pointer;color:var(--accent);font-weight:550;font-size:13px;padding:8px 0;list-style:none}
+details.fold>summary::before{content:"▸ "}details.fold[open]>summary::before{content:"▾ "}
+details.fold{border-top:1px solid var(--linje)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font:inherit;font-size:12px;padding:3px 10px;border-radius:99px;background:var(--flade-2);border:1px solid var(--linje);color:var(--tekst);cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+.resultat{background:var(--bg);border-radius:8px;padding:12px;display:grid;gap:4px;font-size:13px}
+.tom{padding:28px;text-align:center;color:var(--daempet)}
+
+/* Sidepanel og dialog */
+.slor{position:fixed;inset:0;background:rgba(15,30,54,.32);z-index:20}
+.panel{position:fixed;right:0;top:0;bottom:0;width:min(460px,100vw);background:var(--flade);box-shadow:var(--skygge-hoej);padding:20px 22px;display:flex;flex-direction:column;gap:14px;overflow:auto;z-index:21}
+.panel h2{margin:0;font-size:17px;display:flex;align-items:center;gap:8px}
+.panel .fod{margin-top:auto;padding-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.dialog{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 40px);overflow:auto;background:var(--flade);border-radius:12px;box-shadow:var(--skygge-hoej);padding:20px 22px;z-index:31;display:grid;gap:12px}
+.dialog.bred{width:min(920px,calc(100vw - 24px))}
+.dialog h2{margin:0;font-size:17px}
+.dialog .fod{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.slor.dialogslor{z-index:30}
+.beskeder{position:fixed;right:16px;bottom:16px;display:grid;gap:8px;z-index:40;width:min(380px,calc(100vw - 32px))}
+.besked{background:var(--flade);box-shadow:var(--skygge-hoej);border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start;font-size:13px;border-left:4px solid var(--accent)}
+.besked.ok{border-left-color:var(--ok)}.besked.advarsel{border-left-color:var(--gul)}.besked.fejl{border-left-color:var(--roed)}
+.besked button{margin-left:auto;background:none;border:0;color:var(--daempet);cursor:pointer;font-size:16px;line-height:1}
+
+/* Timer */
+.ur{font-size:56px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1.1}
+.timerkort{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.tidslinje{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--flade-2);border:1px solid var(--linje)}
+.tidslinje i{display:block;height:100%}
+
+/* Velkomst */
+.velkomst{max-width:640px;margin:40px auto;display:grid;gap:16px}
+.velkomst h1{font-size:24px;margin:0}
+
+/* ================================================================
+   MOBIL
+   ================================================================ */
+@media (max-width:820px){
+  .app{grid-template-columns:1fr}
+  nav.menu{display:none}
+  header.top{padding:10px 14px}
+  .indhold{padding:14px 12px 96px}
+  .g3,.g4{grid-template-columns:1fr 1fr}
+  .g2{grid-template-columns:1fr}
+  .bundmenu{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;background:var(--flade);border-top:1px solid var(--linje);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:15}
+  .bundmenu a,.bundmenu button{display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;font-size:10.5px;color:var(--daempet);text-decoration:none;background:none;border:0;padding:4px;cursor:pointer}
+  .bundmenu a[aria-current="page"]{color:var(--accent);font-weight:600}
+  .bundmenu svg{width:20px;height:20px}
+  .bundmenu .plus span.rund{width:42px;height:42px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;margin-top:-6px}
+  .skjul-mobil{display:none!important}
+  .beskeder{bottom:84px}
+  .filstatus{margin-left:0;width:100%}
+}
+@media print{nav.menu,.bundmenu,header.top .filstatus,.knap{display:none!important}.app{display:block}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="menu" aria-label="Hovedmenu" id="menu"></nav>
+  <main>
+    <header class="top">
+      <h1 id="sidetitel">Arbejdstid &amp; Genetillæg</h1>
+      <div class="filstatus" id="filstatus" role="status" aria-live="polite"></div>
+    </header>
+    <div class="indhold" id="indhold"></div>
+  </main>
+</div>
+<nav class="bundmenu" aria-label="Menu" id="bundmenu"></nav>
+<div class="beskeder" id="beskeder" aria-live="polite"></div>
+<div id="lag"></div>
+<script>
+'use strict';
+/* ================================================================
+   GRUNDLAG
+   ================================================================ */
+const GS = window.GS = {};
+const APP_VERSION = '1.0.0-fase1';
+const SKEMA_VERSION = 1;
+const TESTTILSTAND = /[?&]test\b/.test(location.search);
+GS.APP_VERSION = APP_VERSION; GS.SKEMA_VERSION = SKEMA_VERSION;
+
+const U = GS.U = {
+  esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  },
+  // ULID: 48 bit tid + 80 bit tilfældighed, Crockford base32
+  ulid(tid = Date.now()) {
+    const A = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+    let t = tid, tegn = '';
+    for (let i = 0; i < 10; i++) { tegn = A[t % 32] + tegn; t = Math.floor(t / 32); }
+    const r = crypto.getRandomValues(new Uint8Array(16));
+    for (let i = 0; i < 16; i++) tegn += A[r[i] % 32];
+    return tegn;
+  },
+  id(praefiks) { return praefiks + '_' + U.ulid(); },
+  pad(n, l = 2) { return String(n).padStart(l, '0'); },
+  /** Tolker '9', '930', '0930', '9.30', '9:30', '21,15' → 'HH:MM' eller null */
+  parseTid(s) {
+    if (s == null) return null;
+    s = String(s).trim().replace(/\s/g, '');
+    if (!s) return null;
+    let h, m;
+    let mm = s.match(/^(\d{1,2})[.:,](\d{2})(?:[.:]\d{2})?$/);
+    if (mm) { h = +mm[1]; m = +mm[2]; }
+    else if (/^\d{1,2}$/.test(s)) { h = +s; m = 0; }
+    else if (/^\d{3,4}$/.test(s)) { h = +s.slice(0, -2); m = +s.slice(-2); }
+    else return null;
+    if (h === 24 && m === 0) h = 0;
+    if (h > 23 || m > 59) return null;
+    return U.pad(h) + ':' + U.pad(m);
+  },
+  tidTilMin(t) { const [h, m] = t.split(':').map(Number); return h * 60 + m; },
+  minTilTid(m) { m = ((m % 1440) + 1440) % 1440; return U.pad(Math.floor(m / 60)) + ':' + U.pad(m % 60); },
+  /** Tolker en varighed: '7:24', '7.5', '7,5', '450m' → minutter eller null */
+  parseVarighed(s) {
+    if (s == null) return null;
+    s = String(s).trim().toLowerCase().replace(/\s/g, '');
+    if (!s) return null;
+    let m;
+    if ((m = s.match(/^(\d+)m(in)?$/))) return +m[1];
+    if ((m = s.match(/^(\d+):(\d{2})$/))) return +m[1] * 60 + +m[2];
+    if ((m = s.match(/^(\d+)(?:[.,](\d+))?t?$/))) return Math.round(parseFloat(m[1] + '.' + (m[2] || '0')) * 60);
+    return null;
+  },
+  /** Datoer håndteres som 'YYYY-MM-DD' uden tidszone */
+  datoTilUTC(d) { const [y, m, dd] = d.split('-').map(Number); return Date.UTC(y, m - 1, dd); },
+  utcTilDato(ms) { const x = new Date(ms); return x.getUTCFullYear() + '-' + U.pad(x.getUTCMonth() + 1) + '-' + U.pad(x.getUTCDate()); },
+  datoPlus(d, n) { return U.utcTilDato(U.datoTilUTC(d) + n * 86400000); },
+  dageMellem(a, b) { return Math.round((U.datoTilUTC(b) - U.datoTilUTC(a)) / 86400000); },
+  ugedag(d) { const w = new Date(U.datoTilUTC(d)).getUTCDay(); return w === 0 ? 7 : w; }, // 1 = mandag
+  isoUge(d) {
+    const t = new Date(U.datoTilUTC(d));
+    const dag = U.ugedag(d);
+    t.setUTCDate(t.getUTCDate() + 4 - dag);
+    const aar = t.getUTCFullYear();
+    const uge = Math.ceil(((t - Date.UTC(aar, 0, 1)) / 86400000 + 1) / 7);
+    return { aar, uge };
+  },
+  mandag(d) { return U.datoPlus(d, 1 - U.ugedag(d)); },
+  erGyldigDato(d) { return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && U.utcTilDato(U.datoTilUTC(d)) === d; },
+  /** Tolker '14-12-2026', '14.12.2026', '14/12/26', '2026-12-14' → 'YYYY-MM-DD' */
+  parseDato(s) {
+    if (!s) return null;
+    s = String(s).trim();
+    let m;
+    if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) { const d = m[1] + '-' + U.pad(m[2]) + '-' + U.pad(m[3]); return U.erGyldigDato(d) ? d : null; }
+    if ((m = s.match(/^(\d{1,2})[-./](\d{1,2})[-./](\d{2}|\d{4})$/))) {
+      const y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
+      const d = y + '-' + U.pad(m[2]) + '-' + U.pad(m[1]);
+      return U.erGyldigDato(d) ? d : null;
+    }
+    return null;
+  },
+  UGEDAGE: ['', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag', 'søndag'],
+  UGEDAGE_KORT: ['', 'ma', 'ti', 'on', 'to', 'fr', 'lø', 'sø'],
+  MAANEDER: ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'],
+  fmtDato(d, stil = 'kort') {
+    if (!d) return '';
+    const [y, m, dd] = d.split('-').map(Number);
+    if (stil === 'tal') return dd + '.' + m + '.' + y;
+    if (stil === 'lang') return U.UGEDAGE[U.ugedag(d)] + ' ' + dd + '. ' + U.MAANEDER[m - 1] + ' ' + y;
+    return U.UGEDAGE_KORT[U.ugedag(d)] + ' ' + dd + '.' + m + '.' + y;
+  },
+  fmtTid(t) { return t ? t.replace(':', '.') : ''; },
+  /** Minutter → '7:24' (timer:minutter), med fortegn hvis ønsket */
+  fmtVarighed(min, fortegn = false) {
+    if (min == null || isNaN(min)) return '';
+    const neg = min < 0; min = Math.abs(Math.round(min));
+    const s = Math.floor(min / 60) + ':' + U.pad(min % 60);
+    return (neg ? '−' : (fortegn && min > 0 ? '+' : '')) + s;
+  },
+  fmtTimerDec(min) { return (min / 60).toLocaleString('da-DK', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
+  fmtTidspunkt(iso) {
+    if (!iso) return '';
+    const e = Date.parse(iso); if (isNaN(e)) return iso;
+    const p = TID.dele(e);
+    return U.fmtDato(p.dato, 'tal') + ' ' + U.fmtTid(p.tid);
+  },
+  rensXmlTekst(s) { return String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, ''); },
+  xmlEsc(s) { return U.rensXmlTekst(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); },
+  async sha256(bytes) {
+    const h = await crypto.subtle.digest('SHA-256', bytes);
+    return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+  },
+  async sha256Tekst(s) { return U.sha256(new TextEncoder().encode(s)); },
+  debounce(fn, ms) { let t; const f = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; f.annuller = () => clearTimeout(t); return f; },
+  kopi(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); },
+};
+
+/* ================================================================
+   TID I EUROPE/COPENHAGEN
+   ================================================================ */
+const TID = GS.TID = (() => {
+  const TZ = 'Europe/Copenhagen';
+  const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  function felter(ms) {
+    const o = {};
+    for (const p of fmt.formatToParts(new Date(ms))) o[p.type] = p.value;
+    return { y: +o.year, mo: +o.month, d: +o.day, h: +o.hour % 24, mi: +o.minute, s: +o.second };
+  }
+  /** Forskydning i minutter i forhold til UTC på et givet tidspunkt (60 eller 120) */
+  function forskydning(ms) {
+    const f = felter(ms);
+    const somUTC = Date.UTC(f.y, f.mo - 1, f.d, f.h, f.mi, f.s);
+    return Math.round((somUTC - Math.floor(ms / 1000) * 1000) / 60000);
+  }
+  /** Lokal vægurstid → epoch ms. Ved tvetydig tid (oktober) vælges vintertid, ved ikke-eksisterende tid (marts) rykkes frem */
+  function tilEpoch(dato, tid) {
+    const [y, m, d] = dato.split('-').map(Number);
+    const [h, mi] = tid.split(':').map(Number);
+    const gaet = Date.UTC(y, m - 1, d, h, mi);
+    let t = gaet - forskydning(gaet) * 60000;
+    const o2 = forskydning(t);
+    if (gaet - o2 * 60000 !== t) t = gaet - o2 * 60000;
+    return t;
+  }
+  function dele(ms) {
+    const f = felter(ms);
+    return { dato: f.y + '-' + U.pad(f.mo) + '-' + U.pad(f.d), tid: U.pad(f.h) + ':' + U.pad(f.mi) };
+  }
+  function offsetTekst(min) { const s = min < 0 ? '-' : '+'; min = Math.abs(min); return s + U.pad(Math.floor(min / 60)) + ':' + U.pad(min % 60); }
+  function offsetFor(dato, tid) { return offsetTekst(forskydning(tilEpoch(dato, tid))); }
+  function nuISO(ms = Date.now()) {
+    const f = felter(ms);
+    return f.y + '-' + U.pad(f.mo) + '-' + U.pad(f.d) + 'T' + U.pad(f.h) + ':' + U.pad(f.mi) + ':' + U.pad(f.s) + offsetTekst(forskydning(ms));
+  }
+  function idag(ms = Date.now()) { return dele(ms).dato; }
+  return { TZ, forskydning, tilEpoch, dele, offsetFor, offsetTekst, nuISO, idag };
+})();
+
+/* ================================================================
+   ARBEJDSTIDSBEREGNING (fase 1: effektiv tid og overlap)
+   ================================================================ */
+const BEREGN = GS.BEREGN = {
+  /** Interval i epoch-ms for en registrering med tider, ellers null */
+  interval(e) {
+    if (!e.start_tid || !e.slut_tid) return null;
+    const a = TID.tilEpoch(e.start_dato || e.dato, e.start_tid);
+    const b = TID.tilEpoch(e.slut_dato || e.start_dato || e.dato, e.slut_tid);
+    return [a, b];
+  },
+  pauseInterval(p) {
+    if (!p.start_tid || !p.slut_tid || !p.start_dato) return null;
+    return [TID.tilEpoch(p.start_dato, p.start_tid), TID.tilEpoch(p.slut_dato || p.start_dato, p.slut_tid)];
+  },
+  /** Bruttominutter (faktisk tid, også ved sommer-/vintertid) */
+  brutto(e) {
+    const iv = BEREGN.interval(e);
+    if (!iv) return Number(e.varighed_min) || 0;
+    return Math.round((iv[1] - iv[0]) / 60000);
+  },
+  /** Vægurstid i minutter (som skabelonen regner) */
+  vaegur(e) {
+    if (!e.start_tid || !e.slut_tid) return null;
+    const dage = U.dageMellem(e.start_dato || e.dato, e.slut_dato || e.start_dato || e.dato);
+    return dage * 1440 + U.tidTilMin(e.slut_tid) - U.tidTilMin(e.start_tid);
+  },
+  /** Ubetalt pause i minutter: placerede pauser (beskåret til perioden) + pause uden placering */
+  ubetaltPause(e, pauser = []) {
+    let sum = Number(e.pause_min) || 0;
+    const iv = BEREGN.interval(e);
+    for (const p of pauser) {
+      if (p.slettet || p.betalt === true) continue;
+      const pi = BEREGN.pauseInterval(p);
+      if (pi && iv) sum += Math.max(0, Math.min(pi[1], iv[1]) - Math.max(pi[0], iv[0])) / 60000;
+      else if (!pi) sum += Number(p.varighed_min) || 0;
+    }
+    return Math.round(sum);
+  },
+  effektiv(e, pauser = []) { return Math.max(0, BEREGN.brutto(e) - BEREGN.ubetaltPause(e, pauser)); },
+  tidsskifte(e) { const v = BEREGN.vaegur(e); return v != null && v !== BEREGN.brutto(e); },
+  /** Finder par af overlappende registreringer */
+  overlap(rækker) {
+    const m = rækker.filter(r => !r.slettet).map(r => ({ r, iv: BEREGN.interval(r) })).filter(x => x.iv).sort((a, b) => a.iv[0] - b.iv[0]);
+    const par = [];
+    for (let i = 0; i < m.length; i++)
+      for (let j = i + 1; j < m.length && m[j].iv[0] < m[i].iv[1]; j++) par.push([m[i].r.id, m[j].r.id]);
+    return par;
+  },
+};
+
+/* ================================================================
+   ZIP (læs og skriv, deflate via browserens Compression Streams)
+   ================================================================ */
+const ZIP = GS.ZIP = (() => {
+  const CRC = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; }
+  function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  async function strøm(bytes, stream) {
+    const s = new Blob([bytes]).stream().pipeThrough(stream);
+    return new Uint8Array(await new Response(s).arrayBuffer());
+  }
+  const inflate = b => strøm(b, new DecompressionStream('deflate-raw'));
+  const deflate = b => strøm(b, new CompressionStream('deflate-raw'));
+
+  /** Læser en ZIP-fil. Returnerer [{navn, metode, crc, rå (komprimerede bytes), data()}] */
+  function læsKatalog(buf) {
+    const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    let eocd = -1;
+    for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new Error('Filen er ikke en gyldig Excel-fil (ZIP-kataloget mangler).');
+    const antal = dv.getUint16(eocd + 10, true);
+    let p = dv.getUint32(eocd + 16, true);
+    const td = new TextDecoder();
+    const filer = [];
+    for (let i = 0; i < antal; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('Beskadiget ZIP-katalog.');
+      const flag = dv.getUint16(p + 8, true), metode = dv.getUint16(p + 10, true);
+      const crc = dv.getUint32(p + 16, true), kstr = dv.getUint32(p + 20, true), ustr = dv.getUint32(p + 24, true);
+      const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+      const lok = dv.getUint32(p + 42, true);
+      const navn = td.decode(b.subarray(p + 46, p + 46 + nl));
+      const lnl = dv.getUint16(lok + 26, true), lel = dv.getUint16(lok + 28, true);
+      const start = lok + 30 + lnl + lel;
+      const rå = b.subarray(start, start + kstr);
+      filer.push({ navn, metode, flag, crc, kstr, ustr, rå, data: async () => metode === 0 ? rå.slice() : metode === 8 ? inflate(rå) : Promise.reject(new Error('Ukendt komprimering i ' + navn)) });
+      p += 46 + nl + el + cl;
+    }
+    return filer;
+  }
+  async function læs(buf) {
+    const ud = {};
+    for (const f of læsKatalog(buf)) if (!f.navn.endsWith('/')) ud[f.navn] = await f.data();
+    return ud;
+  }
+  /** Skriver en ZIP-fil. filer: [{navn, data (Uint8Array|string)} | {navn, rå, crc, ustr, metode} (genbrug uden omkomprimering)] */
+  async function skriv(filer, dato = new Date()) {
+    const te = new TextEncoder();
+    const dosTid = (dato.getHours() << 11) | (dato.getMinutes() << 5) | (dato.getSeconds() >> 1);
+    const dosDato = ((Math.max(1980, dato.getFullYear()) - 1980) << 9) | ((dato.getMonth() + 1) << 5) | dato.getDate();
+    const dele = [], central = [];
+    let offset = 0;
+    for (const f of filer) {
+      const navn = te.encode(f.navn);
+      let rå, crc, ustr, metode;
+      if (f.rå) { rå = f.rå; crc = f.crc; ustr = f.ustr; metode = f.metode; }
+      else {
+        const data = typeof f.data === 'string' ? te.encode(f.data) : f.data;
+        crc = crc32(data); ustr = data.length; metode = 8; rå = await deflate(data);
+      }
+      const lh = new Uint8Array(30 + navn.length), lv = new DataView(lh.buffer);
+      lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true); lv.setUint16(8, metode, true);
+      lv.setUint16(10, dosTid, true); lv.setUint16(12, dosDato, true); lv.setUint32(14, crc, true);
+      lv.setUint32(18, rå.length, true); lv.setUint32(22, ustr, true); lv.setUint16(26, navn.length, true); lh.set(navn, 30);
+      const ch = new Uint8Array(46 + navn.length), cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true); cv.setUint16(10, metode, true);
+      cv.setUint16(12, dosTid, true); cv.setUint16(14, dosDato, true); cv.setUint32(16, crc, true); cv.setUint32(20, rå.length, true);
+      cv.setUint32(24, ustr, true); cv.setUint16(28, navn.length, true); cv.setUint32(42, offset, true); ch.set(navn, 46);
+      dele.push(lh, rå); central.push(ch); offset += lh.length + rå.length;
+    }
+    const cstr = central.reduce((s, c) => s + c.length, 0);
+    const eocd = new Uint8Array(22), ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, filer.length, true); ev.setUint16(10, filer.length, true);
+    ev.setUint32(12, cstr, true); ev.setUint32(16, offset, true);
+    const alt = [...dele, ...central, eocd];
+    const ud = new Uint8Array(alt.reduce((s, x) => s + x.length, 0));
+    let p = 0; for (const x of alt) { ud.set(x, p); p += x.length; }
+    return ud;
+  }
+  return { crc32, inflate, deflate, læsKatalog, læs, skriv };
+})();
+
+/* ================================================================
+   SKEMA FOR ARBEJDSTID.XLSX (skemaversion 1)
+   Typer: id, t (tekst), d (dato), k (klokkeslæt HH:MM), n (tal), b (ja/nej), ts (tidsstempel), json
+   ================================================================ */
+const SKEMA = GS.SKEMA = (() => {
+  const F_START = [['id', 'id']];
+  const F_SLUT = [['oprettet', 'ts'], ['ændret', 'ts'], ['version', 'n'], ['slettet', 'ts'], ['import_id', 't']];
+  const medFælles = k => [...F_START, ...k, ...F_SLUT];
+  const ark = [
+    { navn: 'Medarbejder', nøgle: 'enkelt', kolonner: [['navn', 't'], ['medarbejdernummer', 't'], ['email_loen', 't'], ['standard_start', 'k'], ['standard_slut', 'k'], ['standard_pause_min', 'n'], ['standard_anledning', 't']] },
+    { navn: 'Arbejdstid', nøgle: 'id', præfiks: 'arb', kolonner: medFælles([['dato', 'd'], ['start_dato', 'd'], ['start_tid', 'k'], ['start_offset', 't'], ['slut_dato', 'd'], ['slut_tid', 'k'], ['slut_offset', 't'], ['varighed_min', 'n'], ['pause_min', 'n'], ['effektiv_min', 'n'], ['anledning', 't'], ['arbejdstype', 't'], ['bemaerkning', 't'], ['konstitution', 'b'], ['kilde', 't'], ['ekstern_id', 't'], ['mangler_tider', 'b']]) },
+    { navn: 'Pauser', nøgle: 'id', præfiks: 'pau', kolonner: medFælles([['arbejde_id', 't'], ['start_dato', 'd'], ['start_tid', 'k'], ['slut_dato', 'd'], ['slut_tid', 'k'], ['varighed_min', 'n'], ['betalt', 'b']]) },
+    { navn: 'Timer', nøgle: 'id', præfiks: 'tim', kolonner: [['id', 'id'], ['startet', 'ts'], ['pauser', 'json'], ['anledning', 't'], ['bemaerkning', 't'], ['enhed', 't']] },
+    { navn: 'Fravær', nøgle: 'id', præfiks: 'fra', kolonner: medFælles([['dato', 'd'], ['type', 't'], ['hel_dag', 'b'], ['minutter', 'n'], ['bemaerkning', 't']]) },
+    { navn: 'Fraværstyper', nøgle: 'type', kolonner: [['type', 't'], ['navn', 't'], ['normtid_effekt', 't'], ['gyldig_fra', 'd']] },
+    { navn: 'Normtid', nøgle: 'id', præfiks: 'nor', kolonner: medFælles([['gyldig_fra', 'd'], ['gyldig_til', 'd'], ['ugedag', 'n'], ['normerede_min', 'n'], ['bemaerkning', 't']]) },
+    { navn: 'Helligdage', nøgle: 'id', præfiks: 'hel', kolonner: medFælles([['dato', 'd'], ['navn', 't'], ['dagstype', 't'], ['kilde', 't'], ['normtid_regel', 't'], ['genetillaeg_regel', 't']]) },
+    { navn: 'Regler', nøgle: 'id', præfiks: 'reg', kolonner: medFælles([['regel_version', 'n'], ['gyldig_fra', 'd'], ['gyldig_til', 'd'], ['type', 't'], ['parametre', 'json'], ['godkendt', 'ts'], ['bemaerkning', 't']]) },
+    { navn: 'Genetillæg', nøgle: 'id', præfiks: 'gen', kolonner: medFælles([['arbejde_id', 't'], ['dato', 'd'], ['anledning', 't'], ['loenart', 't'], ['periode_start', 't'], ['periode_slut', 't'], ['beregnet_min', 'n'], ['godkendt_min', 'n'], ['korrigeret', 'b'], ['korrektion_bemaerkning', 't'], ['regel_version', 'n'], ['dagstype', 't'], ['helligdag_navn', 't'], ['frist', 'd'], ['status', 't'], ['advarsler', 't'], ['eksport_id', 't']]) },
+    { navn: 'Konstitution', nøgle: 'id', præfiks: 'kon', kolonner: medFælles([['start_dato', 'd'], ['slut_dato', 'd'], ['dage', 't'], ['antal_dage', 'n'], ['funktion', 't'], ['loenart', 't'], ['foreslaaet_loenart', 't'], ['antal_enheder', 'n'], ['godkendt', 'ts'], ['bemaerkning', 't'], ['status', 't'], ['eksport_id', 't']]) },
+    { navn: 'Satser', nøgle: 'id', præfiks: 'sat', kolonner: medFælles([['loenart', 't'], ['sats_kr', 'n'], ['gyldig_fra', 'd'], ['gyldig_til', 'd']]) },
+    { navn: 'Indberetninger', nøgle: 'id', præfiks: 'eks', kolonner: medFælles([['filnavn', 't'], ['periode_fra', 'd'], ['periode_til', 'd'], ['eksporteret', 'ts'], ['indberettet', 'ts'], ['afregnet', 'ts'], ['status', 't'], ['skabelon_hash', 't'], ['skabelon_version', 't'], ['bilag_nr', 'n'], ['fil_placering', 't'], ['genskabt', 'b'], ['bemaerkning', 't']]) },
+    { navn: 'Indberetningsdetaljer', nøgle: r => [r.eksport_id, r.celle, r.registrering_id].join('|'), kolonner: [['eksport_id', 't'], ['celle', 't'], ['vaerdi', 't'], ['type', 't'], ['registrering_id', 't'], ['loenart', 't'], ['antal', 'n']] },
+    { navn: 'Importprofiler', nøgle: 'id', præfiks: 'ipr', kolonner: medFælles([['navn', 't'], ['signatur', 't'], ['separator', 't'], ['tegnsaet', 't'], ['datoformat', 't'], ['tidsformat', 't'], ['varighedsformat', 't'], ['kolonnematch', 'json'], ['standardvaerdier', 'json']]) },
+    { navn: 'Importhistorik', nøgle: 'id', præfiks: 'imp', kolonner: medFælles([['filnavn', 't'], ['fil_hash', 't'], ['importeret', 'ts'], ['profil_id', 't'], ['nye', 'n'], ['opdaterede', 'n'], ['dubletter', 'n'], ['overlap', 'n'], ['fejl', 'n'], ['kontrol', 'n'], ['fortrudt', 'ts']]) },
+    { navn: 'Anledninger', nøgle: 'navn', kolonner: [['navn', 't'], ['antal_brug', 'n'], ['senest_brugt', 'ts'], ['skjult', 'b']] },
+    { navn: 'Indstillinger', nøgle: 'nøgle', kolonner: [['nøgle', 't'], ['værdi', 't']] },
+    { navn: 'Ændringslog', nøgle: r => [r.tidspunkt, r.handling, r.ark, r.id, r.felter].join('|'), log: true, kolonner: [['tidspunkt', 'ts'], ['handling', 't'], ['ark', 't'], ['id', 't'], ['felter', 't'], ['gammel', 't'], ['ny', 't']] },
+    { navn: 'Metadata', nøgle: 'nøgle', eksternVinder: true, kolonner: [['nøgle', 't'], ['værdi', 't']] },
+  ];
+  const efterNavn = {};
+  for (const a of ark) {
+    a.kol = a.kolonner.map(([navn, type]) => ({ navn, type }));
+    const n = a.nøgle;
+    a.nøgleFn = typeof n === 'function' ? n : n === 'enkelt' ? () => '1' : r => r[n];
+    efterNavn[a.navn] = a;
+  }
+  return { ark, efterNavn, navne: ark.map(a => a.navn) };
+})();
+
+/* ================================================================
+   XLSX: generel læser og skriver
+   ================================================================ */
+const XLSX = GS.XLSX = (() => {
+  const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const EPOKE = Date.UTC(1899, 11, 30);
+  const datoTilSerie = d => (U.datoTilUTC(d) - EPOKE) / 86400000;
+  const serieTilDato = n => U.utcTilDato(EPOKE + Math.round(n) * 86400000);
+  function kolBogstav(i) { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+  function kolIndeks(ref) { const m = ref.match(/^([A-Z]+)/); let n = 0; for (const c of m[1]) n = n * 26 + c.charCodeAt(0) - 64; return n - 1; }
+  const parse = s => new DOMParser().parseFromString(s, 'application/xml');
+  const td = new TextDecoder();
+  const alle = (el, navn) => [...el.getElementsByTagNameNS('*', navn)];
+  const børn = (el, navn) => [...el.children].filter(c => c.localName === navn);
+  function tekstAf(el) { // <si> eller <is>: saml alle <t> undtagen fonetiske (rPh)
+    let s = '';
+    for (const t of alle(el, 't')) if (!(t.parentElement && t.parentElement.localName === 'rPh')) s += t.textContent;
+    return s;
+  }
+
+  /** Læser alle ark som rå celler: [{navn, rækker: [[{v, f, type}]]}] */
+  async function læs(bytes) {
+    const f = await ZIP.læs(bytes);
+    const hent = navn => f[navn] ? td.decode(f[navn]) : null;
+    const wbTekst = hent('xl/workbook.xml');
+    if (!wbTekst) throw new Error('Filen er ikke en Excel-projektmappe (xl/workbook.xml mangler).');
+    const wb = parse(wbTekst);
+    const rels = {};
+    const relTekst = hent('xl/_rels/workbook.xml.rels');
+    if (relTekst) for (const r of alle(parse(relTekst), 'Relationship')) {
+      let t = r.getAttribute('Target'); t = t.startsWith('/') ? t.slice(1) : 'xl/' + t.replace(/^\.\//, '');
+      rels[r.getAttribute('Id')] = t;
+    }
+    const delte = [];
+    const ssTekst = hent('xl/sharedStrings.xml');
+    if (ssTekst) for (const si of børn(parse(ssTekst).documentElement, 'si')) delte.push(tekstAf(si));
+    const resultat = [];
+    for (const s of alle(wb, 'sheet')) {
+      const navn = s.getAttribute('name');
+      const rid = s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || s.getAttribute('r:id');
+      const sti = rels[rid];
+      const xml = sti && hent(sti);
+      if (!xml) { resultat.push({ navn, rækker: [] }); continue; }
+      const doc = parse(xml);
+      const rækker = [];
+      let næsteRække = 0;
+      for (const row of alle(doc, 'row')) {
+        const ri = row.getAttribute('r') ? +row.getAttribute('r') - 1 : næsteRække;
+        næsteRække = ri + 1;
+        const r = rækker[ri] = [];
+        let næsteKol = 0;
+        for (const c of børn(row, 'c')) {
+          const ref = c.getAttribute('r');
+          const ki = ref ? kolIndeks(ref) : næsteKol;
+          næsteKol = ki + 1;
+          const t = c.getAttribute('t') || 'n';
+          const vEl = børn(c, 'v')[0], fEl = børn(c, 'f')[0];
+          let v = null;
+          if (t === 's') v = vEl ? delte[+vEl.textContent] ?? '' : '';
+          else if (t === 'inlineStr') { const is = børn(c, 'is')[0]; v = is ? tekstAf(is) : ''; }
+          else if (t === 'str') v = vEl ? vEl.textContent : '';
+          else if (t === 'b') v = vEl ? vEl.textContent === '1' : null;
+          else if (t === 'e') v = vEl ? vEl.textContent : '#FEJL';
+          else v = vEl && vEl.textContent !== '' ? Number(vEl.textContent) : null;
+          const celle = { v, type: t };
+          if (fEl && fEl.textContent) celle.f = fEl.textContent;
+          r[ki] = celle;
+        }
+      }
+      for (let i = 0; i < rækker.length; i++) if (!rækker[i]) rækker[i] = [];
+      resultat.push({ navn, rækker });
+    }
+    return { ark: resultat, delteStrenge: delte.length > 0 };
+  }
+
+  /** Skriver en projektmappe. ark: [{navn, kolonner: [{navn, type}], rækker: [[værdi | {f, v}]]}] */
+  async function skriv(ark, egenskaber = {}) {
+    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="${NS}"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd\\-mm\\-yyyy"/></numFmts>
+<fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8EEF7"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    const filer = [];
+    const arkXml = ark.map((a, ai) => {
+      const kol = a.kolonner;
+      const bredder = kol.map(k => {
+        let maks = k.navn.length;
+        for (const r of a.rækker.slice(0, 300)) { const v = r[kol.indexOf(k)]; const l = v == null ? 0 : (typeof v === 'object' ? String(v.v ?? '') : String(v)).length; if (l > maks) maks = l; }
+        return Math.min(48, Math.max(9, maks + 2));
+      });
+      const celle = (v, type, ref) => {
+        if (v == null || v === '') return '';
+        if (typeof v === 'object' && v.f != null) {
+          const fx = `<f>${U.xmlEsc(v.f)}</f>`;
+          if (typeof v.v === 'number') return `<c r="${ref}">${fx}<v>${v.v}</v></c>`;
+          if (typeof v.v === 'boolean') return `<c r="${ref}" t="b">${fx}<v>${v.v ? 1 : 0}</v></c>`;
+          return `<c r="${ref}" t="str">${fx}<v>${U.xmlEsc(v.v ?? '')}</v></c>`;
+        }
+        if (typeof v === 'object') v = v.v;
+        if (v == null || v === '') return '';
+        if (type === 'd' && U.erGyldigDato(v)) return `<c r="${ref}" s="2"><v>${datoTilSerie(v)}</v></c>`;
+        if (type === 'n' && typeof v === 'number' && isFinite(v)) return `<c r="${ref}"><v>${v}</v></c>`;
+        if (type === 'raw' && typeof v === 'number') return `<c r="${ref}"><v>${v}</v></c>`;
+        if (type === 'raw' && typeof v === 'boolean') return `<c r="${ref}" t="b"><v>${v ? 1 : 0}</v></c>`;
+        if (type === 'b' && typeof v === 'boolean') v = v ? 'ja' : 'nej';
+        return `<c r="${ref}" s="3" t="inlineStr"><is><t xml:space="preserve">${U.xmlEsc(v)}</t></is></c>`;
+      };
+      let data = `<row r="1">` + kol.map((k, i) => `<c r="${kolBogstav(i)}1" s="1" t="inlineStr"><is><t>${U.xmlEsc(k.navn)}</t></is></c>`).join('') + `</row>`;
+      a.rækker.forEach((r, ri) => {
+        const n = ri + 2;
+        data += `<row r="${n}">` + kol.map((k, i) => celle(r[i], k.type, kolBogstav(i) + n)).join('') + `</row>`;
+      });
+      const sidst = kolBogstav(Math.max(0, kol.length - 1)) + (a.rækker.length + 1);
+      const filter = kol.length && a.filter !== false ? `<autoFilter ref="A1:${sidst}"/>` : '';
+      return {
+        navn: a.navn, filter: !!filter, sidst,
+        xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="${NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><dimension ref="A1:${sidst}"/><sheetViews><sheetView workbookViewId="0"${ai === 0 ? ' tabSelected="1"' : ''}><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${kol.length ? '<cols>' + bredder.map((b, i) => `<col min="${i + 1}" max="${i + 1}" width="${b}" customWidth="1"/>`).join('') + '</cols>' : ''}<sheetData>${data}</sheetData>${filter}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`
+      };
+    });
+    const defNavne = arkXml.map((a, i) => a.filter ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${U.xmlEsc(a.navn.replace(/'/g, "''"))}'!$A$1:$${a.sidst.replace(/(\d+)$/, '$$$1')}</definedName>` : '').join('');
+    filer.push({ navn: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${arkXml.map((a, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>` });
+    filer.push({ navn: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>` });
+    const nu = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+    filer.push({ navn: 'docProps/core.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${U.xmlEsc(egenskaber.titel || 'Arbejdstid')}</dc:title><dc:creator>Arbejdstid &amp; Genetillæg</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${nu}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${nu}</dcterms:modified></cp:coreProperties>` });
+    filer.push({ navn: 'docProps/app.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Arbejdstid &amp; Genetillæg ${U.xmlEsc(APP_VERSION)}</Application></Properties>` });
+    filer.push({ navn: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="${NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>${arkXml.map((a, i) => `<sheet name="${U.xmlEsc(a.navn)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>${defNavne ? '<definedNames>' + defNavne + '</definedNames>' : ''}<calcPr calcId="191029"/></workbook>` });
+    filer.push({ navn: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${arkXml.map((a, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${arkXml.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` });
+    filer.push({ navn: 'xl/styles.xml', data: styles });
+    arkXml.forEach((a, i) => filer.push({ navn: `xl/worksheets/sheet${i + 1}.xml`, data: a.xml }));
+    return ZIP.skriv(filer);
+  }
+  return { læs, skriv, kolBogstav, kolIndeks, datoTilSerie, serieTilDato };
+})();
+
+/* ================================================================
+   KONVERTERING MELLEM REGNEARK OG DATAMODEL
+   ================================================================ */
+const MODEL = GS.MODEL = (() => {
+  function tilVærdi(celle, type, sted, rapport) {
+    if (!celle || celle.v == null || celle.v === '') return null;
+    let v = celle.v;
+    switch (type) {
+      case 'd': {
+        if (typeof v === 'number') return XLSX.serieTilDato(v);
+        const d = U.parseDato(v); if (d) return d;
+        rapport.push({ niveau: 'advarsel', tekst: `Ugyldig dato "${v}" i ${sted}. Værdien er bevaret som tekst.` });
+        return String(v);
+      }
+      case 'k': {
+        if (typeof v === 'number') { const m = Math.round((v % 1) * 1440); return U.minTilTid(m); }
+        const t = U.parseTid(v); if (t) return t;
+        rapport.push({ niveau: 'advarsel', tekst: `Ugyldigt klokkeslæt "${v}" i ${sted}. Værdien er bevaret som tekst.` });
+        return String(v);
+      }
+      case 'n': {
+        if (typeof v === 'number') return v;
+        const n = Number(String(v).trim().replace(/\s/g, '').replace(',', '.'));
+        if (!isNaN(n)) return n;
+        rapport.push({ niveau: 'advarsel', tekst: `Ugyldigt tal "${v}" i ${sted}.` });
+        return null;
+      }
+      case 'b': {
+        if (typeof v === 'boolean') return v;
+        const s = String(v).trim().toLowerCase();
+        if (['ja', 'j', 'x', '1', 'true', 'sand', 'yes'].includes(s)) return true;
+        if (['nej', 'n', '0', 'false', 'falsk', 'no', ''].includes(s)) return false;
+        rapport.push({ niveau: 'advarsel', tekst: `Ugyldig ja/nej-værdi "${v}" i ${sted}.` });
+        return null;
+      }
+      default:
+        return typeof v === 'string' ? v : String(v);
+    }
+  }
+  function tilCelle(v, type) {
+    if (v == null) return null;
+    if (type === 'json' && typeof v !== 'string') return JSON.stringify(v);
+    return v;
+  }
+  /** Kanonisk kontrolsum for et ark (uafhængig af formatering) */
+  async function kontrolsum(arkDef, rækker) {
+    const linjer = rækker.map(r => JSON.stringify(arkDef.kol.map(k => r[k.navn] ?? null)));
+    return U.sha256Tekst(linjer.join('\n'));
+  }
+
+  /** Rå projektmappe → datamodel + valideringsrapport */
+  async function fraRå(rå) {
+    const rapport = [];
+    const tabeller = {}, ekstra = {}, ukendteArk = [];
+    const fundet = new Map(rå.ark.map(a => [a.navn.trim().toLowerCase(), a]));
+    for (const def of SKEMA.ark) {
+      const a = fundet.get(def.navn.toLowerCase());
+      fundet.delete(def.navn.toLowerCase());
+      tabeller[def.navn] = []; ekstra[def.navn] = [];
+      if (!a) { rapport.push({ niveau: 'info', tekst: `Arket "${def.navn}" manglede og bliver oprettet ved næste gem.` }); continue; }
+      const hoved = (a.rækker[0] || []).map(c => c && c.v != null ? String(c.v).trim() : '');
+      const kendt = new Map(), ukendt = [];
+      hoved.forEach((h, i) => {
+        if (!h) return;
+        const k = def.kol.find(k => k.navn.toLowerCase() === h.toLowerCase());
+        if (k) kendt.set(i, k); else ukendt.push({ i, navn: h });
+      });
+      for (const k of def.kol) if (![...kendt.values()].includes(k)) rapport.push({ niveau: 'info', tekst: `Kolonnen "${k.navn}" manglede i arket "${def.navn}" og bliver tilføjet.` });
+      if (ukendt.length) {
+        ekstra[def.navn] = ukendt.map(u => u.navn);
+        rapport.push({ niveau: 'info', tekst: `Arket "${def.navn}" har kolonner, appen ikke kender (${ukendt.map(u => u.navn).join(', ')}). De bevares.` });
+      }
+      let formler = 0;
+      for (let ri = 1; ri < a.rækker.length; ri++) {
+        const r = a.rækker[ri];
+        if (!r || !r.some(c => c && c.v != null && c.v !== '')) continue;
+        const o = {};
+        for (const [i, k] of kendt) {
+          if (r[i] && r[i].f) formler++;
+          o[k.navn] = tilVærdi(r[i], k.type, `arket "${def.navn}", række ${ri + 1}, kolonne "${k.navn}"`, rapport);
+        }
+        for (const k of def.kol) if (!(k.navn in o)) o[k.navn] = null;
+        if (ukendt.length) o._ekstra = Object.fromEntries(ukendt.map(u => [u.navn, r[u.i] ? (r[u.i].f ? { f: r[u.i].f, v: r[u.i].v } : r[u.i].v) : null]));
+        o._række = ri + 1;
+        tabeller[def.navn].push(o);
+      }
+      if (formler) rapport.push({ niveau: 'info', tekst: `Arket "${def.navn}" indeholder ${formler} formler. Appen gemmer de beregnede værdier og ikke formlerne.` });
+    }
+    for (const a of fundet.values()) {
+      ukendteArk.push({ navn: a.navn, rækker: a.rækker.map(r => r.map(c => c ? (c.f ? { f: c.f, v: c.v } : c.v) : null)) });
+      rapport.push({ niveau: 'advarsel', tekst: `Arket "${a.navn}" er ikke en del af appen. Indhold og formler bevares, men formatering går tabt ved næste gem.` });
+    }
+    // Id-kontrol
+    for (const def of SKEMA.ark) {
+      if (def.nøgle !== 'id') continue;
+      const set = new Set();
+      for (const r of tabeller[def.navn]) {
+        if (!r.id) rapport.push({ niveau: 'fejl', kode: 'mangler_id', ark: def.navn, række: r._række, tekst: `Række ${r._række} i arket "${def.navn}" mangler et id. Den er sandsynligvis tilføjet direkte i Excel.` });
+        else if (set.has(r.id)) rapport.push({ niveau: 'fejl', kode: 'dublet_id', ark: def.navn, række: r._række, tekst: `Id'et ${r.id} findes flere gange i arket "${def.navn}" (række ${r._række}).` });
+        else set.add(r.id);
+        if (r.version == null) r.version = 1;
+      }
+    }
+    // Metadata og kontrolsummer
+    const meta = Object.fromEntries(tabeller.Metadata.map(r => [r.nøgle, r.værdi]));
+    const skemaVer = Number(meta.skema_version || 0);
+    if (skemaVer > SKEMA_VERSION) rapport.push({ niveau: 'fejl', kode: 'nyere_skema', tekst: `Filen er gemt med en nyere version af appen (skema ${skemaVer}). Opdatér appen, før du redigerer. Filen er åbnet skrivebeskyttet.` });
+    if (!meta.fil_id) rapport.push({ niveau: 'info', tekst: 'Filen har ikke et fil-id. Det bliver tilføjet ved næste gem.' });
+    for (const def of SKEMA.ark) {
+      if (def.navn === 'Metadata') continue;
+      const gemt = meta['kontrolsum_' + def.navn];
+      if (gemt && gemt !== await kontrolsum(def, tabeller[def.navn])) rapport.push({ niveau: 'info', tekst: `Arket "${def.navn}" er ændret uden for appen siden sidste gem.` });
+    }
+    for (const t of Object.values(tabeller)) for (const r of t) delete r._række;
+    return { tabeller, ekstra, ukendteArk, rapport, meta };
+  }
+
+  /** Datamodel → ark til XLSX.skriv */
+  function tilArk(tabeller, ekstra, ukendteArk) {
+    const ud = [];
+    for (const def of SKEMA.ark) {
+      const ek = ekstra[def.navn] || [];
+      const kolonner = [...def.kol.map(k => ({ navn: k.navn, type: k.type === 'n' || k.type === 'd' ? k.type : (k.type === 'b' ? 'b' : 't') })), ...ek.map(n => ({ navn: n, type: 'raw' }))];
+      const rækker = (tabeller[def.navn] || []).map(r => [...def.kol.map(k => tilCelle(r[k.navn], k.type)), ...ek.map(n => r._ekstra ? r._ekstra[n] : null)]);
+      ud.push({ navn: def.navn, kolonner, rækker });
+    }
+    for (const u of ukendteArk || []) {
+      const bredde = Math.max(0, ...u.rækker.map(r => r.length));
+      const hoved = u.rækker[0] || [];
+      ud.push({ navn: u.navn, filter: false, kolonner: Array.from({ length: bredde }, (_, i) => ({ navn: hoved[i] == null ? '' : (typeof hoved[i] === 'object' ? String(hoved[i].v ?? '') : String(hoved[i])), type: 'raw' })), rækker: u.rækker.slice(1).map(r => Array.from({ length: bredde }, (_, i) => r[i] ?? null)) });
+    }
+    return ud;
+  }
+  return { fraRå, tilArk, kontrolsum, tilVærdi };
+})();
+
+/* ================================================================
+   TREVEJS-FLETNING (basis = senest indlæste/gemte fil)
+   ================================================================ */
+GS.flet = function flet(basis, lokal, ekstern) {
+  const resultat = {}, konflikter = [], kvittering = [];
+  const js = r => r == null ? null : JSON.stringify(r, Object.keys(r).sort());
+  for (const def of SKEMA.ark) {
+    const n = def.navn, nf = def.nøgleFn;
+    const B = new Map((basis[n] || []).map(r => [nf(r), r]));
+    const L = new Map((lokal[n] || []).map(r => [nf(r), r]));
+    const E = new Map((ekstern[n] || []).map(r => [nf(r), r]));
+    const udenNøgle = (ekstern[n] || []).filter(r => nf(r) == null || nf(r) === '');
+    const lokalUdenNøgle = (lokal[n] || []).filter(r => nf(r) == null || nf(r) === '');
+    const ud = [];
+    const nøgler = [...new Set([...L.keys(), ...E.keys()])].filter(k => k != null && k !== '');
+    for (const k of nøgler) {
+      const b = B.get(k), l = L.get(k), e = E.get(k);
+      if (def.eksternVinder) { ud.push(e || l); continue; }
+      if (def.log) { ud.push(l || e); continue; }
+      const lÆ = js(l) !== js(b), eÆ = js(e) !== js(b);
+      if (!lÆ) { if (e) ud.push(e); if (eÆ) kvittering.push({ ark: n, nøgle: k, hvad: e ? (b ? 'ændret' : 'ny') : 'slettet' }); continue; }
+      if (!eÆ) { if (l) ud.push(l); continue; }
+      if (js(l) === js(e)) { if (l) ud.push(l); continue; }
+      konflikter.push({ ark: n, nøgle: k, basis: b || null, lokal: l || null, ekstern: e || null });
+      ud.push(l || e); // foreløbigt; erstattes af brugerens valg
+    }
+    const set = new Set(), uden = [];
+    for (const r of [...udenNøgle, ...lokalUdenNøgle]) { const j = js(r); if (!set.has(j)) { set.add(j); uden.push(r); } }
+    resultat[n] = [...ud, ...uden];
+    if (def.log) resultat[n].sort((a, b) => String(a.tidspunkt).localeCompare(String(b.tidspunkt)));
+  }
+  return { resultat, konflikter, kvittering };
+};
+
+/* ================================================================
+   INDEXEDDB (cache, filhåndtag, arbejdskopi og lokale backups)
+   ================================================================ */
+const IDB = GS.IDB = (() => {
+  const NAVN = TESTTILSTAND ? 'geneskema-test' : 'geneskema';
+  let dbP = null;
+  function db() {
+    if (!dbP) dbP = new Promise((ok, fejl) => {
+      const r = indexedDB.open(NAVN, 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore('kv'); r.result.createObjectStore('backup', { keyPath: 'id', autoIncrement: true }); };
+      r.onsuccess = () => ok(r.result); r.onerror = () => fejl(r.error);
+    });
+    return dbP;
+  }
+  async function kør(store, mode, fn) {
+    const d = await db();
+    return new Promise((ok, fejl) => {
+      const tx = d.transaction(store, mode); const s = tx.objectStore(store);
+      const r = fn(s); tx.oncomplete = () => ok(r && 'result' in r ? r.result : undefined); tx.onerror = () => fejl(tx.error); tx.onabort = () => fejl(tx.error);
+    });
+  }
+  return {
+    hent: k => kør('kv', 'readonly', s => s.get(k)),
+    sæt: (k, v) => kør('kv', 'readwrite', s => s.put(v, k)),
+    slet: k => kør('kv', 'readwrite', s => s.delete(k)),
+    backupTilføj: v => kør('backup', 'readwrite', s => s.add(v)),
+    backupAlle: () => kør('backup', 'readonly', s => s.getAll()),
+    backupSlet: id => kør('backup', 'readwrite', s => s.delete(id)),
+    async ryd() { await kør('kv', 'readwrite', s => s.clear()); await kør('backup', 'readwrite', s => s.clear()); },
+  };
+})();
+
+/* ================================================================
+   DATALAGER I HUKOMMELSEN
+   ================================================================ */
+const DATA = GS.DATA = {
+  tabeller: null, ekstra: {}, ukendteArk: [], basis: null, meta: {}, rapport: [],
+  aendret: false, skrivebeskyttet: false, adapter: null, filMeta: null,
+  lyttere: new Set(),
+  åben() { return !!this.tabeller; },
+  aktive(ark) { return (this.tabeller?.[ark] || []).filter(r => !r.slettet); },
+  find(ark, id) { return (this.tabeller?.[ark] || []).find(r => r.id === id) || null; },
+  enkelt(ark) { return (this.tabeller?.[ark] || [])[0] || {}; },
+  indstilling(nøgle, standard = null) { const r = (this.tabeller?.Indstillinger || []).find(r => r.nøgle === nøgle); return r ? r.værdi : standard; },
+  medarbejder() { return this.enkelt('Medarbejder'); },
+
+  nyModel(profil = {}) {
+    const t = Object.fromEntries(SKEMA.navne.map(n => [n, []]));
+    const nu = TID.nuISO();
+    t.Medarbejder.push({ navn: profil.navn || null, medarbejdernummer: profil.medarbejdernummer || null, email_loen: profil.email_loen || 'loenbilag@sn.dk', standard_start: profil.standard_start || null, standard_slut: profil.standard_slut || null, standard_pause_min: profil.standard_pause_min ?? null, standard_anledning: profil.standard_anledning || null });
+    for (const navn of ANLEDNINGER_STANDARD) t.Anledninger.push({ navn, antal_brug: 0, senest_brugt: null, skjult: false });
+    t.Metadata.push({ nøgle: 'fil_id', værdi: U.ulid() }, { nøgle: 'oprettet', værdi: nu });
+    return { tabeller: t, ekstra: {}, ukendteArk: [], rapport: [], meta: { fil_id: t.Metadata[0].værdi, oprettet: nu } };
+  },
+
+  indlæs(model, adapter, filMeta) {
+    this.tabeller = model.tabeller; this.ekstra = model.ekstra || {}; this.ukendteArk = model.ukendteArk || [];
+    this.meta = model.meta || {}; this.rapport = model.rapport || [];
+    this.basis = U.kopi(model.tabeller);
+    this.adapter = adapter; this.filMeta = filMeta; this.aendret = false;
+    this.skrivebeskyttet = this.rapport.some(r => r.kode === 'nyere_skema');
+    this.udsend('indlæst');
+  },
+  luk() { Object.assign(this, { tabeller: null, basis: null, adapter: null, filMeta: null, aendret: false, rapport: [], meta: {} }); this.udsend('lukket'); },
+
+  udsend(hvad, detaljer) { for (const f of this.lyttere) try { f(hvad, detaljer); } catch (e) { console.error(e); } },
+  lyt(f) { this.lyttere.add(f); return () => this.lyttere.delete(f); },
+
+  _tjek() {
+    if (!this.åben()) throw new Error('Der er ingen åben arbejdstidsfil. Åbn eller opret en fil først.');
+    if (this.skrivebeskyttet) throw new Error('Filen er åbnet skrivebeskyttet, fordi den er gemt med en nyere version af appen.');
+  },
+  _rens(o) { const r = {}; for (const [k, v] of Object.entries(o)) r[k] = (typeof v === 'string' && v.trim() === '') ? null : (typeof v === 'string' ? v.trim() : v); return r; },
+  _log(handling, ark, id, felter = [], gammel = null, ny = null) {
+    const kort = v => v == null ? null : (s => s.length > 500 ? s.slice(0, 500) + '…' : s)(typeof v === 'string' ? v : JSON.stringify(v));
+    this.tabeller['Ændringslog'].push({ tidspunkt: TID.nuISO(), handling, ark, id, felter: felter.join(', ') || null, gammel: kort(gammel), ny: kort(ny) });
+  },
+  _ændret(hvad, detaljer) { this.aendret = true; this.udsend(hvad, detaljer); GEM.ændring(); },
+
+  opret(ark, data, { log = true } = {}) {
+    this._tjek();
+    const def = SKEMA.efterNavn[ark];
+    const nu = TID.nuISO();
+    const r = Object.fromEntries(def.kol.map(k => [k.navn, null]));
+    Object.assign(r, this._rens(data));
+    if (def.nøgle === 'id') Object.assign(r, { id: r.id || U.id(def.præfiks), oprettet: nu, ændret: nu, version: 1, slettet: null });
+    this.tabeller[ark].push(r);
+    if (log) this._log('opret', ark, r.id ?? def.nøgleFn(r));
+    this._ændret('opret', { ark, id: r.id });
+    return r;
+  },
+  ret(ark, id, ændringer, { log = true } = {}) {
+    this._tjek();
+    const r = this.find(ark, id);
+    if (!r) throw new Error('Registreringen findes ikke længere.');
+    const ny = this._rens(ændringer), felter = [], gammel = {}, nyt = {};
+    for (const [k, v] of Object.entries(ny)) if (JSON.stringify(r[k] ?? null) !== JSON.stringify(v ?? null)) { felter.push(k); gammel[k] = r[k] ?? null; nyt[k] = v ?? null; }
+    if (!felter.length) return r;
+    Object.assign(r, ny, { ændret: TID.nuISO(), version: (r.version || 0) + 1 });
+    if (log) this._log('ret', ark, id, felter, gammel, nyt);
+    this._ændret('ret', { ark, id });
+    return r;
+  },
+  slet(ark, id) {
+    this._tjek();
+    const r = this.find(ark, id);
+    if (!r || r.slettet) return;
+    r.slettet = TID.nuISO(); r.ændret = r.slettet; r.version = (r.version || 0) + 1;
+    this._log('slet', ark, id);
+    this._ændret('slet', { ark, id });
+  },
+  /** Fjerner en række helt (kun til midlertidige data som Timer) */
+  fjern(ark, id) {
+    this._tjek();
+    const i = this.tabeller[ark].findIndex(r => r.id === id);
+    if (i >= 0) { this.tabeller[ark].splice(i, 1); this._ændret('fjern', { ark, id }); }
+  },
+  sætEnkelt(ark, data) {
+    this._tjek();
+    const r = this.tabeller[ark][0] || (this.tabeller[ark][0] = {});
+    const ny = this._rens(data), felter = [], gammel = {}, nyt = {};
+    for (const [k, v] of Object.entries(ny)) if (JSON.stringify(r[k] ?? null) !== JSON.stringify(v ?? null)) { felter.push(k); gammel[k] = r[k] ?? null; nyt[k] = v ?? null; }
+    if (!felter.length) return;
+    Object.assign(r, ny);
+    this._log('ret', ark, '1', felter, gammel, nyt);
+    this._ændret('ret', { ark });
+  },
+  sætIndstilling(nøgle, værdi) {
+    this._tjek();
+    const t = this.tabeller.Indstillinger;
+    const r = t.find(r => r.nøgle === nøgle);
+    const v = værdi == null ? null : String(værdi);
+    if (r) { if (r.værdi === v) return; this._log('ret', 'Indstillinger', nøgle, ['værdi'], r.værdi, v); r.værdi = v; }
+    else { t.push({ nøgle, værdi: v }); this._log('opret', 'Indstillinger', nøgle); }
+    this._ændret('indstilling', { nøgle });
+  },
+  brugAnledning(navn) {
+    if (!navn) return;
+    const t = this.tabeller.Anledninger;
+    let r = t.find(r => r.navn.toLowerCase() === navn.toLowerCase());
+    if (!r) { r = { navn, antal_brug: 0, senest_brugt: null, skjult: false }; t.push(r); }
+    r.antal_brug = (r.antal_brug || 0) + 1; r.senest_brugt = TID.nuISO();
+  },
+  anledninger() {
+    return (this.tabeller?.Anledninger || []).filter(a => !a.skjult).sort((a, b) => (b.antal_brug || 0) - (a.antal_brug || 0) || String(b.senest_brugt || '').localeCompare(String(a.senest_brugt || '')) || a.navn.localeCompare(b.navn, 'da'));
+  },
+
+  /** Bygger Metadata og skriver hele modellen til XLSX-bytes */
+  async tilBytes() {
+    const t = this.tabeller;
+    const m = { ...this.meta };
+    m.fil_id = m.fil_id || U.ulid();
+    m.skema_version = String(SKEMA_VERSION); m.app_version = APP_VERSION;
+    m.fil_revision = String((Number(m.fil_revision) || 0) + 1);
+    m.senest_gemt = TID.nuISO(); m.senest_gemt_af_enhed = ENHED.navn();
+    for (const def of SKEMA.ark) if (def.navn !== 'Metadata') m['kontrolsum_' + def.navn] = await MODEL.kontrolsum(def, t[def.navn]);
+    const metaRækker = Object.entries(m).filter(([k]) => k).map(([nøgle, værdi]) => ({ nøgle, værdi: værdi == null ? null : String(værdi) }));
+    const kopi = { ...t, Metadata: metaRækker };
+    const bytes = await XLSX.skriv(MODEL.tilArk(kopi, this.ekstra, this.ukendteArk), { titel: 'Arbejdstid' });
+    return { bytes, meta: m, metaRækker };
+  },
+};
+GS.DATA = DATA;
+
+const ANLEDNINGER_STANDARD = ['Almindelig arbejdsdag', 'Byrådsmøde', 'Udvalgsmøde', 'Aftenarbejde', 'Weekendvagt', 'Reportage', 'Fotografering', 'Arrangement', 'Valgdækning', 'Redaktørvagt', 'Kursus', 'Efteruddannelse', 'Andet'];
+const ARBEJDSTYPER = ['Almindeligt arbejde', 'Aftenarbejde', 'Weekendvagt', 'Redaktørvagt', 'Kursus', 'Efteruddannelse', 'Andet'];
+GS.ARBEJDSTYPER = ARBEJDSTYPER;
+
+const ENHED = GS.ENHED = {
+  navn() {
+    let n = null; try { n = localStorage.getItem('gs_enhed'); } catch (e) { }
+    if (!n) { n = 'Enhed ' + U.ulid().slice(-4); try { localStorage.setItem('gs_enhed', n); } catch (e) { } }
+    return n;
+  },
+  sæt(n) { try { localStorage.setItem('gs_enhed', n); } catch (e) { } },
+};
+
+/* ================================================================
+   LAGRINGSADAPTERE
+   ================================================================ */
+class LokalFilAdapter {
+  constructor(handle) { this.handle = handle; this.navn = handle.name; this.type = 'Lokal fil'; this.kanOvervåge = true; this.autogem = true; }
+  async tilladelse(spørg = false) {
+    const o = { mode: 'readwrite' };
+    if (!this.handle.queryPermission) return true;
+    if ((await this.handle.queryPermission(o)) === 'granted') return true;
+    if (!spørg) return false;
+    return (await this.handle.requestPermission(o)) === 'granted';
+  }
+  async status() { const f = await this.handle.getFile(); return { lastModified: f.lastModified, size: f.size }; }
+  async laes() {
+    const f = await this.handle.getFile();
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    return { bytes, meta: { lastModified: f.lastModified, size: f.size, hash: await U.sha256(bytes) } };
+  }
+  async skriv(bytes) {
+    const w = await this.handle.createWritable();
+    await w.write(bytes); await w.close();
+    const f = await this.handle.getFile();
+    return { lastModified: f.lastModified, size: f.size, hash: await U.sha256(bytes) };
+  }
+}
+class DownloadAdapter {
+  constructor(navn, bytes = null) { this.navn = navn || 'Arbejdstid.xlsx'; this.type = 'Upload og download'; this.kanOvervåge = false; this.autogem = false; this.bytes = bytes; this.erDownload = true; }
+  async tilladelse() { return true; }
+  async status() { return null; }
+  async laes() { return { bytes: this.bytes, meta: { hash: await U.sha256(this.bytes) } }; }
+  async skriv(bytes) { HENT.download(bytes, this.navn); return { hash: await U.sha256(bytes), download: true }; }
+}
+/** Til tests: fil i hukommelsen, der kan fejle og ændres "udefra" */
+class MockAdapter {
+  constructor(bytes, navn = 'Mock.xlsx') { this.bytes = bytes; this.navn = navn; this.type = 'Test'; this.kanOvervåge = true; this.autogem = true; this.fejl = null; this.lm = 1; this.skrivninger = 0; }
+  async tilladelse() { return true; }
+  async status() { return { lastModified: this.lm, size: this.bytes.length }; }
+  async laes() { return { bytes: this.bytes, meta: { lastModified: this.lm, size: this.bytes.length, hash: await U.sha256(this.bytes) } }; }
+  async skriv(bytes) { if (this.fejl) throw new Error(this.fejl); this.bytes = bytes; this.lm++; this.skrivninger++; return { lastModified: this.lm, size: bytes.length, hash: await U.sha256(bytes) }; }
+  eksternÆndring(bytes) { this.bytes = bytes; this.lm += 1000; }
+}
+Object.assign(GS, { LokalFilAdapter, DownloadAdapter, MockAdapter });
+
+const HENT = GS.HENT = {
+  download(bytes, navn, type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
+    if (TESTTILSTAND) { HENT.sidste = { bytes, navn }; return; }
+    const url = URL.createObjectURL(new Blob([bytes], { type }));
+    const a = document.createElement('a'); a.href = url; a.download = navn; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  },
+  understøtterFilAdgang() { return typeof window.showOpenFilePicker === 'function' && typeof window.showSaveFilePicker === 'function'; },
+  understøtterMappe() { return typeof window.showDirectoryPicker === 'function'; },
+};
+
+/* ================================================================
+   GEM-FLOW: autosave, status, konfliktkontrol og arbejdskopi
+   ================================================================ */
+const GEM = GS.GEM = (() => {
+  let gemmer = false, igen = false, status = { tekst: 'Ingen fil åbnet', niveau: 'ingen', tid: null };
+  const lyttere = new Set();
+  function sætStatus(tekst, niveau, tid = status.tid) { status = { tekst, niveau, tid }; for (const f of lyttere) f(status); }
+  const planlæg = U.debounce(() => gem(), TESTTILSTAND ? 50 : 1500);
+  const gemArbejdskopi = U.debounce(async () => {
+    if (!DATA.åben() || !DATA.aendret) return;
+    try {
+      await IDB.sæt('arbejdskopi', { fil_id: DATA.meta.fil_id, filnavn: DATA.adapter?.navn, tid: TID.nuISO(), tabeller: DATA.tabeller, basis: DATA.basis, ekstra: DATA.ekstra, ukendteArk: DATA.ukendteArk, meta: DATA.meta });
+    } catch (e) { console.warn('Arbejdskopi kunne ikke gemmes i browseren', e); }
+  }, TESTTILSTAND ? 10 : 300);
+
+  function ændring() {
+    gemArbejdskopi();
+    if (DATA.adapter?.autogem) { sætStatus('Ændringer afventer', 'arbejder'); planlæg(); }
+    else sætStatus('Ændringer ikke gemt i filen', 'advarsel');
+  }
+
+  /** Kontrollerer om filen er ændret udefra. Returnerer ekstern model eller null */
+  async function eksternModel() {
+    const a = DATA.adapter;
+    if (!a?.kanOvervåge || !DATA.filMeta) return null;
+    const st = await a.status();
+    if (st && st.lastModified === DATA.filMeta.lastModified && st.size === DATA.filMeta.size) return null;
+    const { bytes, meta } = await a.laes();
+    if (meta.hash === DATA.filMeta.hash) { DATA.filMeta = { ...DATA.filMeta, ...meta }; return null; }
+    const model = await MODEL.fraRå(await XLSX.læs(bytes));
+    return { model, meta, bytes };
+  }
+
+  async function anvendFletning(ekst) {
+    const res = GS.flet(DATA.basis, DATA.tabeller, ekst.model.tabeller);
+    if (res.konflikter.length) {
+      sætStatus('Mulig synkroniseringskonflikt', 'fejl');
+      const valg = await (GS.UI ? GS.UI.løsKonflikter(res.konflikter) : Promise.resolve(null));
+      if (!valg) throw new Error('Konflikten er ikke løst. Dine ændringer er bevaret lokalt.');
+      for (const k of res.konflikter) {
+        const def = SKEMA.efterNavn[k.ark];
+        const liste = res.resultat[k.ark];
+        const i = liste.findIndex(r => def.nøgleFn(r) === k.nøgle);
+        const valgt = valg[k.ark + '|' + k.nøgle] === 'ekstern' ? k.ekstern : k.lokal;
+        if (i >= 0) { if (valgt) liste[i] = valgt; else liste.splice(i, 1); }
+      }
+    }
+    DATA.tabeller = res.resultat;
+    DATA.ekstra = { ...ekst.model.ekstra, ...DATA.ekstra };
+    DATA.meta = { ...DATA.meta, fil_revision: Math.max(Number(DATA.meta.fil_revision) || 0, Number(ekst.model.meta.fil_revision) || 0) };
+    DATA.basis = U.kopi(ekst.model.tabeller);
+    DATA.filMeta = ekst.meta;
+    return res;
+  }
+
+  async function gem() {
+    if (!DATA.åben() || !DATA.adapter) return false;
+    if (DATA.skrivebeskyttet) { sætStatus('Skrivebeskyttet', 'advarsel'); return false; }
+    if (gemmer) { igen = true; return false; }
+    gemmer = true; planlæg.annuller();
+    sætStatus('Gemmer ændringer', 'arbejder');
+    try {
+      if (!(await DATA.adapter.tilladelse(false))) {
+        const ok = GS.UI ? await GS.UI.bedOmTilladelse() : false;
+        if (!ok) throw Object.assign(new Error('Appen har ikke længere adgang til den valgte fil.'), { kode: 'adgang' });
+      }
+      const ekst = await eksternModel();
+      if (ekst) {
+        const res = await anvendFletning(ekst);
+        if (res.kvittering.length && GS.UI) GS.UI.besked(`Filen var ændret på en anden enhed. ${res.kvittering.length} ændring(er) derfra er flettet ind.`, 'advarsel');
+      }
+      const { bytes, meta } = await DATA.tilBytes();
+      const filMeta = await DATA.adapter.skriv(bytes);
+      DATA.meta = meta; DATA.filMeta = filMeta;
+      DATA.basis = U.kopi(DATA.tabeller);
+      DATA.aendret = false;
+      await IDB.slet('arbejdskopi').catch(() => { });
+      if (filMeta.download) sætStatus('Downloadet som ny fil – ikke gemt på den oprindelige placering', 'advarsel', TID.nuISO());
+      else sætStatus('Alle ændringer gemt', 'ok', TID.nuISO());
+      DATA.udsend('gemt');
+      return true;
+    } catch (e) {
+      console.error(e);
+      DATA.aendret = true;
+      gemArbejdskopi();
+      sætStatus(e.kode === 'adgang' ? 'Manglende adgang til fil' : 'Ændringer ikke gemt', 'fejl');
+      if (GS.UI) GS.UI.besked('Ændringerne er bevaret lokalt, men er endnu ikke gemt i Excel-filen. ' + (e.message || ''), 'fejl', { varig: true });
+      return false;
+    } finally {
+      gemmer = false;
+      if (igen) { igen = false; if (DATA.aendret) planlæg(); }
+    }
+  }
+
+  /** Ved fokus: hent ændringer fra andre enheder, hvis der ikke er lokale ændringer */
+  async function kontrollérEkstern() {
+    if (gemmer || !DATA.åben()) return;
+    try {
+      const ekst = await eksternModel();
+      if (!ekst) return;
+      if (!DATA.aendret) {
+        const adapter = DATA.adapter;
+        DATA.indlæs(ekst.model, adapter, ekst.meta);
+        sætStatus('Filen er opdateret fra en anden enhed', 'ok', status.tid);
+        GS.UI?.besked('Arbejdstidsfilen er ændret på en anden enhed og er indlæst igen.', 'info');
+      } else {
+        sætStatus('Filen er ændret eksternt', 'advarsel');
+        planlæg();
+      }
+    } catch (e) { sætStatus('Manglende adgang til fil', 'fejl'); }
+  }
+
+  return { gem, ændring, kontrollérEkstern, anvendFletning, status: () => status, lyt: f => (lyttere.add(f), () => lyttere.delete(f)), sætStatus, gemArbejdskopi, travl: () => gemmer };
+})();
+
+/* ================================================================
+   ÅBN, OPRET OG BACKUP
+   ================================================================ */
+const FIL = GS.FIL = {
+  async åbnBytes(bytes, adapter, filMeta) {
+    const model = await MODEL.fraRå(await XLSX.læs(bytes));
+    await BACKUP.gemLokal(bytes, adapter.navn, 'Ved åbning').catch(() => { });
+    DATA.indlæs(model, adapter, filMeta || { hash: await U.sha256(bytes) });
+    GEM.sætStatus(adapter.erDownload ? 'Excel-fil åbnet (gem sker som download)' : 'Excel-fil åbnet', 'ok', null);
+    // Ikke-gemte ændringer fra sidst?
+    const wc = await IDB.hent('arbejdskopi').catch(() => null);
+    if (wc && wc.fil_id && wc.fil_id === model.meta.fil_id && GS.UI) {
+      const ja = await GS.UI.bekræft('Ikke-gemte ændringer fundet', `Browseren har ændringer fra ${U.fmtTidspunkt(wc.tid)}, som ikke blev gemt i filen. Vil du gendanne dem? De flettes ind i filens nuværende indhold.`, 'Gendan ændringer', 'Kassér dem');
+      if (ja) {
+        DATA.tabeller = wc.tabeller; DATA.basis = wc.basis; DATA.aendret = true;
+        await GEM.anvendFletning({ model, meta: DATA.filMeta });
+        DATA.aendret = true; DATA.udsend('indlæst'); GEM.ændring();
+      } else await IDB.slet('arbejdskopi');
+    } else if (wc && wc.fil_id !== model.meta.fil_id && wc.tabeller) {
+      GS.UI?.besked(`Browseren har ikke-gemte ændringer til en anden arbejdstidsfil (${wc.filnavn || 'ukendt'}). Åbn den fil for at gendanne dem.`, 'advarsel', { varig: true });
+    }
+    return model;
+  },
+  async åbnHandle(handle, spørg = true) {
+    const a = new LokalFilAdapter(handle);
+    if (!(await a.tilladelse(spørg))) throw new Error('Appen fik ikke adgang til filen.');
+    const { bytes, meta } = await a.laes();
+    const model = await this.åbnBytes(bytes, a, meta);
+    await IDB.sæt('senesteHandle', handle).catch(() => { });
+    try { localStorage.setItem('gs_senesteFil', handle.name); } catch (e) { }
+    return model;
+  },
+  async vælgOgÅbn() {
+    const [h] = await window.showOpenFilePicker({ types: [{ description: 'Excel-projektmappe', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }], multiple: false });
+    return this.åbnHandle(h);
+  },
+  async åbnUpload(fil) {
+    const bytes = new Uint8Array(await fil.arrayBuffer());
+    return this.åbnBytes(bytes, new DownloadAdapter(fil.name, bytes));
+  },
+  async opret(profil) {
+    const model = DATA.nyModel(profil);
+    if (HENT.understøtterFilAdgang()) {
+      const h = await window.showSaveFilePicker({ suggestedName: 'Arbejdstid.xlsx', types: [{ description: 'Excel-projektmappe', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }] });
+      const a = new LokalFilAdapter(h);
+      DATA.indlæs(model, a, null);
+      const { bytes, meta } = await DATA.tilBytes();
+      DATA.filMeta = await a.skriv(bytes); DATA.meta = meta; DATA.basis = U.kopi(DATA.tabeller);
+      await IDB.sæt('senesteHandle', h).catch(() => { });
+      try { localStorage.setItem('gs_senesteFil', h.name); } catch (e) { }
+      GEM.sætStatus('Alle ændringer gemt', 'ok', TID.nuISO());
+    } else {
+      const a = new DownloadAdapter('Arbejdstid.xlsx');
+      DATA.indlæs(model, a, null);
+      const { bytes, meta } = await DATA.tilBytes();
+      DATA.meta = meta; DATA.filMeta = await a.skriv(bytes); DATA.basis = U.kopi(DATA.tabeller);
+      GEM.sætStatus('Downloadet som ny fil – ikke gemt på den oprindelige placering', 'advarsel', TID.nuISO());
+    }
+    DATA.udsend('indlæst');
+  },
+  async seneste() { try { return await IDB.hent('senesteHandle'); } catch (e) { return null; } },
+  /** Retter manglende og dobbelte id'er efter brugerens godkendelse */
+  retIdFejl() {
+    let n = 0;
+    for (const def of SKEMA.ark) {
+      if (def.nøgle !== 'id') continue;
+      const set = new Set();
+      for (const r of DATA.tabeller[def.navn]) {
+        if (!r.id || set.has(r.id)) { const gl = r.id; r.id = U.id(def.præfiks); r.version = r.version || 1; r.oprettet = r.oprettet || TID.nuISO(); r.ændret = TID.nuISO(); DATA._log('id', def.navn, r.id, ['id'], gl, r.id); n++; }
+        set.add(r.id);
+      }
+    }
+    DATA.rapport = DATA.rapport.filter(r => r.kode !== 'mangler_id' && r.kode !== 'dublet_id');
+    if (n) DATA._ændret('id');
+    return n;
+  },
+};
+
+const BACKUP = GS.BACKUP = {
+  MAKS: 15,
+  filnavn(tid = TID.nuISO()) { return 'Arbejdstid_backup_' + tid.slice(0, 10) + '_' + tid.slice(11, 13) + tid.slice(14, 16) + '.xlsx'; },
+  async gemLokal(bytes, filnavn, årsag) {
+    const hash = await U.sha256(bytes);
+    const alle = await IDB.backupAlle();
+    alle.sort((a, b) => a.id - b.id);
+    if (alle.length && alle[alle.length - 1].hash === hash) return null;
+    const id = await IDB.backupTilføj({ tid: TID.nuISO(), filnavn, årsag, bytes, hash, størrelse: bytes.length, fil_id: DATA.meta?.fil_id || null });
+    for (const gl of alle.slice(0, Math.max(0, alle.length + 1 - this.MAKS))) await IDB.backupSlet(gl.id);
+    try { localStorage.setItem('gs_senesteBackup', TID.nuISO()); } catch (e) { }
+    return id;
+  },
+  async liste() { const a = await IDB.backupAlle(); return a.sort((x, y) => y.id - x.id); },
+  seneste() { try { return localStorage.getItem('gs_senesteBackup'); } catch (e) { return null; } },
+  /** Manuel backup: i browseren + i backupmappen eller som download */
+  async tagNu(årsag = 'Manuel backup') {
+    const { bytes } = await DATA.tilBytes();
+    await this.gemLokal(bytes, DATA.adapter?.navn, årsag);
+    const navn = this.filnavn();
+    const mappe = await IDB.hent('backupMappe').catch(() => null);
+    if (mappe) {
+      try {
+        if ((await mappe.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await mappe.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('Ingen adgang til backupmappen');
+        const fh = await mappe.getFileHandle(navn, { create: true });
+        const w = await fh.createWritable(); await w.write(bytes); await w.close();
+        return { sted: 'mappe', navn, mappe: mappe.name };
+      } catch (e) { console.warn(e); }
+    }
+    HENT.download(bytes, navn);
+    return { sted: 'download', navn };
+  },
+  async gendan(id) {
+    const b = (await IDB.backupAlle()).find(x => x.id === id);
+    if (!b) throw new Error('Backuppen findes ikke længere.');
+    await this.tagNu('Før gendannelse').catch(() => { });
+    const model = await MODEL.fraRå(await XLSX.læs(b.bytes));
+    const filId = DATA.meta.fil_id;
+    DATA.tabeller = model.tabeller; DATA.ekstra = model.ekstra; DATA.ukendteArk = model.ukendteArk;
+    DATA.meta = { ...model.meta, fil_id: filId, fil_revision: DATA.meta.fil_revision };
+    DATA._log('gendan', 'Alle', String(id), [], null, b.tid);
+    DATA._ændret('gendannet');
+    return GEM.gem();
+  },
+};
+
+/* ================================================================
+   BRUGERFLADE: grundelementer
+   ================================================================ */
+const IKON = {
+  overblik: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  arbejdstid: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  indstillinger: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  play: '<path d="M7 4l13 8-13 8z"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>',
+  advarsel: '<path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/>',
+  ok: '<path d="M20 6 9 17l-5-5"/>',
+  luk: '<path d="M18 6 6 18M6 6l12 12"/>',
+  gem: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
+  kopi: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  slet: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+  ret: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  fil: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  mere: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+};
+const ikon = (n, ekstra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${ekstra}>${IKON[n] || ''}</svg>`;
+
+const UI = GS.UI = {
+  $: s => document.querySelector(s),
+  besked(tekst, niveau = 'info', { varig = false, handling = null } = {}) {
+    const boks = document.getElementById('beskeder'); if (!boks) return;
+    const el = document.createElement('div');
+    el.className = 'besked ' + (niveau === 'info' ? '' : niveau);
+    el.setAttribute('role', niveau === 'fejl' ? 'alert' : 'status');
+    el.innerHTML = `<div>${U.esc(tekst)}${handling ? ` <button class="linkknap" data-b="handling">${U.esc(handling.tekst)}</button>` : ''}</div><button aria-label="Luk besked">×</button>`;
+    el.querySelector('button[aria-label]').onclick = () => el.remove();
+    if (handling) el.querySelector('[data-b=handling]').onclick = () => { el.remove(); handling.fn(); };
+    boks.appendChild(el);
+    while (boks.children.length > 3) boks.firstElementChild.remove();
+    if (!varig) setTimeout(() => el.remove(), niveau === 'fejl' ? 12000 : 6000);
+    return el;
+  },
+  /** Åbner en dialog. indhold: HTML. Returnerer {el, luk} */
+  dialog(indhold, { bred = false, lukbar = true, vedLuk = null } = {}) {
+    const lag = document.getElementById('lag');
+    const slør = document.createElement('div'); slør.className = 'slor dialogslor';
+    const d = document.createElement('div'); d.className = 'dialog' + (bred ? ' bred' : ''); d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
+    d.innerHTML = indhold;
+    const forrigeFokus = document.activeElement;
+    const luk = () => { slør.remove(); d.remove(); document.removeEventListener('keydown', esc, true); forrigeFokus?.focus?.(); vedLuk?.(); };
+    const esc = e => { if (e.key === 'Escape' && lukbar) { e.stopPropagation(); luk(); } };
+    document.addEventListener('keydown', esc, true);
+    if (lukbar) slør.onclick = luk;
+    lag.append(slør, d);
+    setTimeout(() => (d.querySelector('[autofocus]') || d.querySelector('input,select,textarea,button'))?.focus(), 0);
+    return { el: d, luk };
+  },
+  bekræft(titel, tekst, ja = 'OK', nej = 'Annullér', fare = false) {
+    return new Promise(ok => {
+      let svar = false;
+      const { el, luk } = UI.dialog(`<h2>${U.esc(titel)}</h2><p style="margin:0">${U.esc(tekst)}</p><div class="fod"><button class="knap" data-v="nej">${U.esc(nej)}</button><button class="knap ${fare ? 'primaer fare' : 'primaer'}" data-v="ja" autofocus>${U.esc(ja)}</button></div>`, { vedLuk: () => ok(svar) });
+      el.querySelector('[data-v=ja]').onclick = () => { svar = true; luk(); };
+      el.querySelector('[data-v=nej]').onclick = () => luk();
+    });
+  },
+  spørg(titel, label, værdi = '', forslag = []) {
+    return new Promise(ok => {
+      let svar = null;
+      const { el, luk } = UI.dialog(`<h2>${U.esc(titel)}</h2><div class="felt"><label for="spørg-felt">${U.esc(label)}</label><input id="spørg-felt" value="${U.esc(værdi)}" list="spørg-liste" autofocus><datalist id="spørg-liste">${forslag.map(f => `<option value="${U.esc(f)}">`).join('')}</datalist></div><div class="fod"><button class="knap" data-v="nej">Annullér</button><button class="knap primaer" data-v="ja">OK</button></div>`, { vedLuk: () => ok(svar) });
+      const f = el.querySelector('input');
+      const jaFn = () => { svar = f.value; luk(); };
+      el.querySelector('[data-v=ja]').onclick = jaFn;
+      f.onkeydown = e => { if (e.key === 'Enter') jaFn(); };
+      el.querySelector('[data-v=nej]').onclick = () => luk();
+    });
+  },
+  bedOmTilladelse() {
+    return new Promise(ok => {
+      let svar = false;
+      const navn = DATA.adapter?.navn || 'filen';
+      const { el, luk } = UI.dialog(`<h2>Adgang til ${U.esc(navn)}</h2><p style="margin:0">Browseren skal have din tilladelse til at gemme i arbejdstidsfilen igen. Ændringerne er bevaret lokalt, indtil de er gemt.</p><div class="fod"><button class="knap" data-v="nej">Ikke nu</button><button class="knap primaer" data-v="ja" autofocus>Giv adgang</button></div>`, { vedLuk: () => ok(svar) });
+      el.querySelector('[data-v=ja]').onclick = async () => { try { svar = await DATA.adapter.tilladelse(true); } catch (e) { svar = false; } luk(); };
+      el.querySelector('[data-v=nej]').onclick = () => luk();
+    });
+  },
+  løsKonflikter(konflikter) {
+    return new Promise(ok => {
+      let resultat = null;
+      const vis = r => {
+        if (!r) return '<span class="daempet">Slettet</span>';
+        return Object.entries(r).filter(([k]) => !['_ekstra'].includes(k)).map(([k, v]) => `<div class="lille"><span class="daempet">${U.esc(k)}:</span> ${U.esc(v ?? '')}</div>`).join('');
+      };
+      const rækker = konflikter.map((k, i) => {
+        const felter = new Set([...Object.keys(k.lokal || {}), ...Object.keys(k.ekstern || {})]);
+        const forskel = [...felter].filter(f => JSON.stringify(k.lokal?.[f] ?? null) !== JSON.stringify(k.ekstern?.[f] ?? null) && !['ændret', 'version'].includes(f));
+        const kort = r => r ? forskel.map(f => `<div class="lille"><span class="daempet">${U.esc(f)}:</span> ${U.esc(r[f] ?? '–')}</div>`).join('') || vis(r) : '<span class="maerke m-roed">Slettet</span>';
+        return `<tr><td><b>${U.esc(k.ark)}</b><div class="lille daempet mono">${U.esc(k.nøgle)}</div></td>
+          <td><label class="afkryds"><input type="radio" name="k${i}" value="lokal" checked> Denne enhed</label>${kort(k.lokal)}</td>
+          <td><label class="afkryds"><input type="radio" name="k${i}" value="ekstern"> Anden enhed</label>${kort(k.ekstern)}</td></tr>`;
+      }).join('');
+      const { el, luk } = UI.dialog(`<h2>Arbejdstidsfilen er ændret på en anden enhed</h2>
+        <p style="margin:0">De samme registreringer er ændret både her og på en anden enhed. Vælg, hvilken version der skal gemmes. Andre ændringer er flettet automatisk.</p>
+        <div class="tabelboks"><table><thead><tr><th>Registrering</th><th>Denne enhed</th><th>Anden enhed</th></tr></thead><tbody>${rækker}</tbody></table></div>
+        <div class="fod"><button class="knap" data-v="nej">Annullér (behold lokalt)</button><button class="knap primaer" data-v="ja">Gem valgte versioner</button></div>`, { bred: true, lukbar: false, vedLuk: () => ok(resultat) });
+      el.querySelector('[data-v=ja]').onclick = () => {
+        resultat = {};
+        konflikter.forEach((k, i) => { resultat[k.ark + '|' + k.nøgle] = el.querySelector(`input[name=k${i}]:checked`).value; });
+        luk();
+      };
+      el.querySelector('[data-v=nej]').onclick = () => luk();
+    });
+  },
+};
+
+/* ================================================================
+   NAVIGATION OG STATUSLINJE
+   ================================================================ */
+const SIDER = [
+  { id: 'overblik', navn: 'Overblik', ikon: 'overblik' },
+  { id: 'arbejdstid', navn: 'Arbejdstid', ikon: 'arbejdstid' },
+  { id: 'indstillinger', navn: 'Indstillinger', ikon: 'indstillinger' },
+];
+UI.side = () => { const h = location.hash.replace('#', '').split('/')[0]; return SIDER.some(s => s.id === h) ? h : 'overblik'; };
+UI.tegnMenu = () => {
+  const side = UI.side(), m = DATA.medarbejder();
+  const åben = DATA.åben();
+  document.getElementById('menu').innerHTML = `<div class="logo">Arbejdstid &amp; Genetillæg${åben && m.navn ? `<small>${U.esc(m.navn)}${m.medarbejdernummer ? ' · ' + U.esc(m.medarbejdernummer) : ''}</small>` : ''}</div>` +
+    (åben ? SIDER.map(s => `<a href="#${s.id}"${s.id === side ? ' aria-current="page"' : ''}>${ikon(s.ikon)}${s.navn}</a>`).join('') : '') +
+    `<div class="bund">Udviklet af RH · version ${U.esc(APP_VERSION.replace(/-.*/, ''))}</div>`;
+  const timer = DATA.åben() ? DATA.aktive('Timer')[0] : null;
+  document.getElementById('bundmenu').innerHTML = åben ? `
+    <a href="#overblik"${side === 'overblik' ? ' aria-current="page"' : ''}>${ikon('overblik')}Overblik</a>
+    <a href="#arbejdstid"${side === 'arbejdstid' ? ' aria-current="page"' : ''}>${ikon('arbejdstid')}Arbejdstid</a>
+    <button class="plus" data-h="ny-registrering" aria-label="Registrér arbejdstid"><span class="rund">${ikon('plus')}</span></button>
+    <button data-h="${timer ? 'timer-stop' : 'timer-start'}">${ikon(timer ? 'stop' : 'play')}${timer ? 'Stop' : 'Start'}</button>
+    <a href="#indstillinger"${side === 'indstillinger' ? ' aria-current="page"' : ''}>${ikon('indstillinger')}Indstillinger</a>` : '';
+};
+UI.tegnStatus = () => {
+  const el = document.getElementById('filstatus');
+  if (!DATA.åben()) { el.innerHTML = ''; return; }
+  const s = GEM.status();
+  const klasse = { ok: 'ok', arbejder: 'arbejder', advarsel: 'advarsel', fejl: 'fejl' }[s.niveau] || '';
+  el.innerHTML = `<span class="navn">${U.esc(DATA.adapter?.navn || '')}</span><span class="skjul-mobil">${U.esc(DATA.adapter?.type || '')}</span>
+    <span class="prik ${klasse}"></span><span>${U.esc(s.tekst)}${s.tid && s.niveau === 'ok' ? ' ' + U.esc(U.fmtTid(s.tid.slice(11, 16))) : ''}</span>
+    ${DATA.skrivebeskyttet ? '<span class="maerke m-gul">Skrivebeskyttet</span>' : `<button class="knap lille" data-h="gem">${ikon('gem')}Gem</button>`}`;
+};
+
+/* Fælles hændelseshåndtering via data-h */
+const HANDLINGER = GS.HANDLINGER = {};
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-h]');
+  if (!el || el.disabled) return;
+  const fn = HANDLINGER[el.dataset.h];
+  if (!fn) return;
+  e.preventDefault();
+  try { await fn(el, e); } catch (err) { if (err?.name === 'AbortError') return; console.error(err); UI.besked(err.message || String(err), 'fejl'); }
+});
+HANDLINGER.gem = async () => { const ok = await GEM.gem(); if (ok && !DATA.adapter?.erDownload) UI.besked('Alle ændringer er gemt i ' + DATA.adapter.navn + '.', 'ok'); };
+
+UI.tegn = () => {
+  UI.tegnMenu(); UI.tegnStatus();
+  const ind = document.getElementById('indhold');
+  const titel = document.getElementById('sidetitel');
+  if (!DATA.åben()) { titel.textContent = 'Arbejdstid & Genetillæg'; ind.innerHTML = SKÆRM.velkomst(); return; }
+  const side = UI.side();
+  titel.textContent = SIDER.find(s => s.id === side).navn;
+  ind.innerHTML = SKÆRM[side]();
+  SKÆRM['efter_' + side]?.();
+};
+
+/* ================================================================
+   HJÆLPERE TIL REGISTRERINGER
+   ================================================================ */
+const REG = GS.REG = {
+  pauser(id) { return DATA.aktive('Pauser').filter(p => p.arbejde_id === id); },
+  effektiv(r) { return BEREGN.effektiv(r, REG.pauser(r.id)); },
+  aktive() { return DATA.aktive('Arbejdstid'); },
+  sum(rækker) { return rækker.reduce((s, r) => s + REG.effektiv(r), 0); },
+  iPeriode(fra, til) { return REG.aktive().filter(r => r.dato >= fra && r.dato <= til); },
+  overlapIds() { const s = new Set(); for (const [a, b] of BEREGN.overlap(REG.aktive())) { s.add(a); s.add(b); } return s; },
+  pauseTekst(r) {
+    const p = REG.pauser(r.id), ub = BEREGN.ubetaltPause(r, p);
+    const betalt = p.filter(x => x.betalt).length;
+    return (ub ? ub + ' min' : (p.length ? '' : '–')) + (betalt ? (ub ? ' + ' : '') + betalt + ' betalt' : '');
+  },
+};
+
+/* ================================================================
+   TIMER (start/stop)
+   ================================================================ */
+const TIMER = GS.TIMER = {
+  aktiv() { return DATA.åben() ? DATA.aktive('Timer')[0] || null : null; },
+  pauser(t) { try { return JSON.parse(t.pauser || '[]'); } catch (e) { return []; } },
+  status(t, nu = Date.now()) {
+    const start = Date.parse(t.startet);
+    const p = TIMER.pauser(t);
+    const pauseMs = p.reduce((s, x) => s + ((x.slut ? Date.parse(x.slut) : nu) - Date.parse(x.start)), 0);
+    return { start, pauseMs, arbejdMs: Math.max(0, nu - start - pauseMs), iPause: p.length > 0 && !p[p.length - 1].slut };
+  },
+  fmt(ms) { const s = Math.floor(ms / 1000); return Math.floor(s / 3600) + ':' + U.pad(Math.floor(s / 60) % 60) + ':' + U.pad(s % 60); },
+};
+HANDLINGER['timer-start'] = () => {
+  if (TIMER.aktiv()) return UI.besked('Der kører allerede en tidsregistrering.', 'advarsel');
+  const m = DATA.medarbejder();
+  DATA.opret('Timer', { id: U.id('tim'), startet: TID.nuISO(), pauser: '[]', anledning: m.standard_anledning || null, enhed: ENHED.navn() }, { log: false });
+  UI.besked('Arbejdstiden er startet ' + U.fmtTid(TID.dele(Date.now()).tid) + '.', 'ok');
+};
+HANDLINGER['timer-pause'] = () => {
+  const t = TIMER.aktiv(); if (!t) return;
+  const p = TIMER.pauser(t);
+  if (p.length && !p[p.length - 1].slut) p[p.length - 1].slut = TID.nuISO(); else p.push({ start: TID.nuISO(), slut: null });
+  DATA.ret('Timer', t.id, { pauser: JSON.stringify(p) }, { log: false });
+};
+HANDLINGER['timer-stop'] = () => { const t = TIMER.aktiv(); if (t) PANEL.åbn({ fraTimer: t }); };
+HANDLINGER['timer-anledning'] = async () => {
+  const t = TIMER.aktiv(); if (!t) return;
+  const v = await UI.spørg('Anledning', 'Hvad vedrører arbejdstiden?', t.anledning || '', DATA.anledninger().map(a => a.navn));
+  if (v != null) DATA.ret('Timer', t.id, { anledning: v }, { log: false });
+};
+function timerKort() {
+  const t = TIMER.aktiv();
+  if (!t) return `<div class="kort"><div class="timerkort"><div><div class="etiket">Start og stop</div><div class="daempet">Ingen igangværende tidsregistrering.</div></div><button class="knap primaer stor spring" data-h="timer-start">${ikon('play')}Start arbejdstid</button></div></div>`;
+  const s = TIMER.status(t);
+  const startTid = TID.dele(s.start);
+  return `<div class="kort"><div class="timerkort">
+    <div><span class="maerke ${s.iPause ? 'm-gul' : 'm-ok'}" data-timer-maerke>${s.iPause ? '❚❚ Pause' : '● I gang'}</span>
+    <div class="ur" data-timer-ur>${TIMER.fmt(s.arbejdMs)}</div>
+    <div class="lille daempet">Startet ${startTid.dato === TID.idag() ? '' : U.fmtDato(startTid.dato) + ' '}kl. ${U.fmtTid(startTid.tid)} · pause <span data-timer-pause>${TIMER.fmt(s.pauseMs)}</span> · <button class="linkknap" data-h="timer-anledning">${U.esc(t.anledning || 'angiv anledning')}</button></div></div>
+    <div class="raekke spring"><button class="knap stor" data-h="timer-pause">${ikon(s.iPause ? 'play' : 'pause')}${s.iPause ? 'Genoptag' : 'Pause'}</button><button class="knap primaer stor" data-h="timer-stop">${ikon('stop')}Stop og gennemse</button></div>
+  </div><p class="lille daempet" style="margin:10px 0 0">Varigheden beregnes ud fra start- og pausetidspunkter og fortsætter, selv om browseren lukkes.</p></div>`;
+}
+setInterval(() => {
+  const t = TIMER.aktiv(); if (!t) return;
+  const s = TIMER.status(t);
+  document.querySelectorAll('[data-timer-ur]').forEach(e => e.textContent = TIMER.fmt(s.arbejdMs));
+  document.querySelectorAll('[data-timer-pause]').forEach(e => e.textContent = TIMER.fmt(s.pauseMs));
+}, 1000);
+
+/* ================================================================
+   REGISTRERINGSPANEL
+   ================================================================ */
+const PANEL = GS.PANEL = (() => {
+  let aktuelt = null;
+  function luk() { if (aktuelt) { aktuelt.slør.remove(); aktuelt.el.remove(); document.removeEventListener('keydown', aktuelt.esc, true); aktuelt = null; } }
+
+  /** Beregner registreringen ud fra formularen */
+  function beregn(f, id) {
+    const fejl = [], info = [];
+    const dato = f.dato;
+    if (!U.erGyldigDato(dato)) fejl.push('Vælg en gyldig dato.');
+    const r = { dato, start_dato: dato, start_tid: null, slut_dato: null, slut_tid: null, start_offset: null, slut_offset: null, varighed_min: null, pause_min: null, mangler_tider: false };
+    const pauser = [];
+    if (f.kunVarighed) {
+      const v = U.parseVarighed(f.varighed);
+      if (!v || v <= 0) fejl.push('Angiv arbejdstiden som timer og minutter, fx 7:24 eller 7,4.');
+      Object.assign(r, { varighed_min: v, mangler_tider: true });
+      info.push('Uden start- og sluttidspunkt kan genetillæg ikke beregnes for denne registrering.');
+    } else {
+      const s = U.parseTid(f.start), e = U.parseTid(f.slut);
+      if (!s) fejl.push(f.start ? 'Starttidspunktet kan ikke læses. Skriv fx 9, 9.30 eller 09:30.' : 'Registreringen mangler et starttidspunkt.');
+      if (!e) fejl.push(f.slut ? 'Sluttidspunktet kan ikke læses. Skriv fx 17, 17.30 eller 17:30.' : 'Registreringen mangler et sluttidspunkt.');
+      if (s && e && U.erGyldigDato(dato)) {
+        if (s === e) fejl.push('Start og slut er ens. En vagt på 24 timer eller mere skal deles i flere registreringer.');
+        const slutDato = U.tidTilMin(e) < U.tidTilMin(s) ? U.datoPlus(dato, 1) : dato;
+        Object.assign(r, { start_tid: s, slut_tid: e, slut_dato: slutDato, start_offset: TID.offsetFor(dato, s), slut_offset: TID.offsetFor(slutDato, e) });
+        if (slutDato !== dato) info.push(`Arbejdet slutter næste dag, ${U.fmtDato(slutDato)}.`);
+        if (BEREGN.tidsskifte(r)) info.push(`Natten har skift mellem sommer- og vintertid. Faktisk tid er ${U.fmtVarighed(BEREGN.brutto(r))}, vægurstid ${U.fmtVarighed(BEREGN.vaegur(r))}.`);
+        const iv = BEREGN.interval(r);
+        for (const p of f.pauser) {
+          const ps = U.parseTid(p.start), pe = U.parseTid(p.slut);
+          if (!ps || !pe) { fejl.push('En pause mangler start- eller sluttidspunkt.'); continue; }
+          let pd = dato;
+          if (TID.tilEpoch(pd, ps) < iv[0]) pd = U.datoPlus(dato, 1);
+          const ped = U.tidTilMin(pe) <= U.tidTilMin(ps) ? U.datoPlus(pd, 1) : pd;
+          const pause = { id: p.id || null, start_dato: pd, start_tid: ps, slut_dato: ped, slut_tid: pe, betalt: !!p.betalt };
+          const pi = BEREGN.pauseInterval(pause);
+          pause.varighed_min = Math.round((pi[1] - pi[0]) / 60000);
+          if (pi[0] < iv[0] || pi[1] > iv[1]) fejl.push(`Pausen ${U.fmtTid(ps)}–${U.fmtTid(pe)} ligger uden for arbejdsperioden.`);
+          pauser.push(pause);
+        }
+      }
+    }
+    const pm = f.kunVarighed || f.pause === '' || f.pause == null ? null : Number(String(f.pause).replace(',', '.'));
+    if (pm != null && (isNaN(pm) || pm < 0)) fejl.push('Pausen skal være et antal minutter.');
+    else r.pause_min = pm || null;
+    Object.assign(r, { anledning: f.anledning || null, arbejdstype: f.arbejdstype || null, bemaerkning: f.bemaerkning || null, konstitution: !!f.konstitution });
+    const brutto = BEREGN.brutto(r);
+    const eff = fejl.length ? null : BEREGN.effektiv(r, pauser);
+    if (!fejl.length && BEREGN.ubetaltPause(r, pauser) >= brutto) fejl.push('Pausen er lige så lang som eller længere end arbejdsperioden.');
+    r.effektiv_min = eff;
+    // Overlap med andre registreringer
+    const overlap = [];
+    if (!fejl.length && r.start_tid) {
+      const iv = BEREGN.interval(r);
+      for (const a of REG.aktive()) {
+        if (a.id === id) continue;
+        const ai = BEREGN.interval(a);
+        if (ai && ai[0] < iv[1] && iv[0] < ai[1]) overlap.push(a);
+      }
+    }
+    return { fejl, info, r, pauser, brutto, eff, overlap };
+  }
+
+  function åbn({ id = null, kopiAf = null, fraTimer = null, dato = null, standard = false } = {}) {
+    if (!DATA.åben()) return UI.besked('Åbn eller opret en arbejdstidsfil først.', 'advarsel');
+    if (DATA.skrivebeskyttet) return UI.besked('Filen er åbnet skrivebeskyttet.', 'advarsel');
+    luk();
+    const m = DATA.medarbejder();
+    const kilde = id ? DATA.find('Arbejdstid', id) : kopiAf ? DATA.find('Arbejdstid', kopiAf) : null;
+    const f = {
+      dato: dato || kilde?.dato || TID.idag(),
+      start: kilde?.start_tid || m.standard_start || '', slut: kilde?.slut_tid || m.standard_slut || '',
+      pause: kilde ? (kilde.pause_min ?? '') : (m.standard_pause_min ?? ''),
+      kunVarighed: !!(kilde && !kilde.start_tid && kilde.varighed_min), varighed: kilde?.varighed_min ? U.fmtVarighed(kilde.varighed_min) : '',
+      anledning: kilde?.anledning || (kilde ? '' : m.standard_anledning || ''), arbejdstype: kilde?.arbejdstype || '', bemaerkning: kilde?.bemaerkning || '', konstitution: !!kilde?.konstitution,
+      pauser: kilde ? REG.pauser(kilde.id).map(p => ({ id: id ? p.id : null, start: p.start_tid, slut: p.slut_tid, betalt: !!p.betalt })) : [],
+      ekstraDatoer: [],
+    };
+    if (kilde && !kilde.start_tid) { f.start = ''; f.slut = ''; }
+    if (fraTimer) {
+      const s = Date.parse(fraTimer.startet), nu = Date.now();
+      const a = TID.dele(s), b = TID.dele(nu);
+      Object.assign(f, { dato: a.dato, start: a.tid, slut: b.tid, pause: '', anledning: fraTimer.anledning || '', bemaerkning: fraTimer.bemaerkning || '' });
+      f.pauser = TIMER.pauser(fraTimer).map(p => ({ start: TID.dele(Date.parse(p.start)).tid, slut: TID.dele(p.slut ? Date.parse(p.slut) : nu).tid, betalt: false })).filter(p => p.start !== p.slut);
+    }
+    const titel = fraTimer ? 'Gennemse tidsregistrering' : id ? 'Ret registrering' : kopiAf ? 'Kopiér registrering' : 'Registrér arbejdstid';
+    const anl = DATA.anledninger();
+    const slør = document.createElement('div'); slør.className = 'slor';
+    const el = document.createElement('aside'); el.className = 'panel'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', titel);
+    el.innerHTML = `
+      <h2>${titel}${kilde?.mangler_tider ? '<span class="maerke m-gul">Mangler tidspunkter</span>' : ''}<button class="knap ikon spring" data-p="luk" aria-label="Luk">${ikon('luk')}</button></h2>
+      <div class="felt"><label for="p-dato">Dato</label><input type="date" id="p-dato" value="${U.esc(f.dato)}" required></div>
+      <div data-p="tider" class="gitter g3" style="gap:10px">
+        <div class="felt"><label for="p-start">Start</label><input id="p-start" inputmode="decimal" autocomplete="off" placeholder="fx 9.00" value="${U.esc(U.fmtTid(f.start))}"></div>
+        <div class="felt"><label for="p-slut">Slut</label><input id="p-slut" inputmode="decimal" autocomplete="off" placeholder="fx 17.00" value="${U.esc(U.fmtTid(f.slut))}"></div>
+        <div class="felt"><label for="p-pause">Ubetalt pause</label><input id="p-pause" inputmode="numeric" placeholder="min" value="${U.esc(f.pause)}"></div>
+      </div>
+      <div data-p="varighedboks" class="gitter g2 skjult" style="gap:10px">
+        <div class="felt"><label for="p-varighed">Samlet arbejdstid</label><input id="p-varighed" placeholder="fx 7:24" value="${U.esc(f.varighed)}"></div>
+        <div class="felt"><label for="p-pause2">Ubetalt pause</label><input id="p-pause2" inputmode="numeric" placeholder="min" disabled value="indeholdt"></div>
+      </div>
+      <div><button class="linkknap lille" data-p="skift-varighed"></button></div>
+      <div class="felt"><label for="p-anl">Anledning</label><input id="p-anl" list="p-anl-liste" value="${U.esc(f.anledning)}" placeholder="Hvad vedrører arbejdstiden?"><datalist id="p-anl-liste">${anl.map(a => `<option value="${U.esc(a.navn)}">`).join('')}</datalist>
+        <div class="chips">${anl.slice(0, 6).map(a => `<button type="button" class="chip" data-anl="${U.esc(a.navn)}">${U.esc(a.navn)}</button>`).join('')}</div></div>
+      <div class="resultat" data-p="resultat" aria-live="polite"></div>
+      <details class="fold"${f.pauser.length || f.bemaerkning || f.arbejdstype || f.konstitution ? ' open' : ''}><summary>Flere valg</summary>
+        <div class="gitter" style="gap:12px;padding-bottom:6px">
+          <div class="gitter g2" style="gap:10px">
+            <div class="felt"><label for="p-type">Arbejdstype</label><select id="p-type"><option value="">–</option>${ARBEJDSTYPER.map(t => `<option${t === f.arbejdstype ? ' selected' : ''}>${U.esc(t)}</option>`).join('')}${f.arbejdstype && !ARBEJDSTYPER.includes(f.arbejdstype) ? `<option selected>${U.esc(f.arbejdstype)}</option>` : ''}</select></div>
+            <div class="felt"><span class="lbl">Konstitution</span><label class="afkryds"><input type="checkbox" id="p-konst"${f.konstitution ? ' checked' : ''}> Dagen var med konstitution</label></div>
+          </div>
+          <div class="felt"><label for="p-bem">Bemærkning</label><textarea id="p-bem">${U.esc(f.bemaerkning)}</textarea></div>
+          <div class="felt"><span class="lbl">Pauser med tidspunkt</span><div data-p="pauser" class="gitter" style="gap:6px"></div><div><button class="linkknap lille" data-p="ny-pause">+ Tilføj pause med tidspunkt</button></div>
+            <div class="hjaelp">Pauser med tidspunkt bruges, når det har betydning for genetillægget, hvornår pausen lå.</div></div>
+          ${id || fraTimer ? '' : `<div class="felt"><span class="lbl">Registrér samme tid på flere datoer</span><div data-p="datoer" class="raekke tæt"></div><div><button class="linkknap lille" data-p="ny-dato">+ Tilføj dato</button></div></div>
+          <div class="felt"><label for="p-kopi">Kopiér tider fra en anden dag</label><div class="raekke tæt"><input type="date" id="p-kopi" style="width:auto"><button class="knap lille" data-p="hent-kopi">Hent</button></div></div>`}
+        </div>
+      </details>
+      <div data-p="fejl" class="gitter" style="gap:6px"></div>
+      <div class="fod">
+        ${fraTimer ? `<button class="knap primaer" data-p="gem">Gem registrering</button><button class="knap" data-p="luk">Fortsæt timeren</button><button class="knap fare spring" data-p="kasser">Kassér</button>`
+        : id ? `<button class="knap primaer" data-p="gem">Gem</button><button class="knap" data-p="dupliker">${ikon('kopi')}Kopiér</button><button class="knap fare" data-p="slet">${ikon('slet')}Slet</button><button class="knap spring" data-p="luk">Annullér</button>`
+        : `<button class="knap primaer" data-p="gem">Gem</button><button class="knap" data-p="gem-naeste">Gem og registrér næste dag</button><button class="knap spring" data-p="luk">Annullér</button>`}
+      </div>`;
+    const esc = e => { if (e.key === 'Escape' && !document.querySelector('.dialog')) { e.stopPropagation(); luk(); } };
+    document.addEventListener('keydown', esc, true);
+    slør.onclick = luk;
+    document.getElementById('lag').append(slør, el);
+    aktuelt = { el, slør, esc };
+    const $ = s => el.querySelector(s);
+
+    const tegnPauser = () => {
+      $('[data-p=pauser]').innerHTML = f.pauser.map((p, i) => `<div class="raekke tæt" data-i="${i}"><input aria-label="Pause start" style="width:80px" value="${U.esc(U.fmtTid(p.start || ''))}" data-pf="start" placeholder="start">–<input aria-label="Pause slut" style="width:80px" value="${U.esc(U.fmtTid(p.slut || ''))}" data-pf="slut" placeholder="slut"><label class="afkryds lille"><input type="checkbox" data-pf="betalt"${p.betalt ? ' checked' : ''}> betalt</label><button class="knap ikon" data-p="fjern-pause" aria-label="Fjern pause">${ikon('luk')}</button></div>`).join('');
+    };
+    const tegnDatoer = () => { const d = $('[data-p=datoer]'); if (d) d.innerHTML = f.ekstraDatoer.map((x, i) => `<span class="raekke tæt" data-i="${i}"><input type="date" value="${U.esc(x)}" data-df style="width:auto"><button class="knap ikon" data-p="fjern-dato" aria-label="Fjern dato">${ikon('luk')}</button></span>`).join(''); };
+    const tegnVarighed = () => {
+      $('[data-p=tider]').classList.toggle('skjult', f.kunVarighed);
+      $('[data-p=varighedboks]').classList.toggle('skjult', !f.kunVarighed);
+      $('[data-p=skift-varighed]').textContent = f.kunVarighed ? 'Registrér med start- og sluttidspunkt' : 'Jeg kender kun den samlede arbejdstid';
+    };
+    const læs = () => {
+      f.dato = $('#p-dato').value; f.start = $('#p-start').value; f.slut = $('#p-slut').value; f.pause = $('#p-pause').value.trim();
+      f.varighed = $('#p-varighed').value; f.anledning = $('#p-anl').value.trim(); f.arbejdstype = $('#p-type').value; f.bemaerkning = $('#p-bem').value; f.konstitution = $('#p-konst').checked;
+      el.querySelectorAll('[data-p=pauser] [data-i]').forEach(row => { const p = f.pauser[+row.dataset.i]; p.start = row.querySelector('[data-pf=start]').value; p.slut = row.querySelector('[data-pf=slut]').value; p.betalt = row.querySelector('[data-pf=betalt]').checked; });
+      el.querySelectorAll('[data-p=datoer] [data-i]').forEach(row => { f.ekstraDatoer[+row.dataset.i] = row.querySelector('[data-df]').value; });
+    };
+    let visFejl = false;
+    const opdater = () => {
+      læs();
+      const b = beregn(f, id);
+      const linjer = [];
+      if (b.eff != null) linjer.push(`<div>Effektiv arbejdstid <b>${U.fmtVarighed(b.eff).replace(':', ' t ')} min</b>${b.r.start_tid ? ` · ${U.fmtTid(b.r.start_tid)}–${U.fmtTid(b.r.slut_tid)}` : ''}</div>`);
+      else linjer.push(`<div class="daempet">${U.esc((f.start || f.slut || f.kunVarighed) && b.fejl.length ? b.fejl[0] : 'Udfyld start og slut for at se arbejdstiden.')}</div>`);
+      for (const i of b.info) linjer.push(`<div class="lille daempet">${U.esc(i)}</div>`);
+      for (const o of b.overlap) linjer.push(`<div class="advarsel a-gul">${ikon('advarsel')}<div>Denne arbejdsperiode overlapper en eksisterende registrering: ${U.fmtDato(o.dato)} ${U.fmtTid(o.start_tid)}–${U.fmtTid(o.slut_tid)}${o.anledning ? ' (' + U.esc(o.anledning) + ')' : ''}.</div></div>`);
+      $('[data-p=resultat]').innerHTML = linjer.join('');
+      $('[data-p=fejl]').innerHTML = visFejl ? b.fejl.map(x => `<div class="advarsel a-roed">${ikon('advarsel')}<div>${U.esc(x)}</div></div>`).join('') : '';
+      return b;
+    };
+    const normalisérTid = inp => { const t = U.parseTid(inp.value); if (t) inp.value = U.fmtTid(t); };
+    el.addEventListener('input', opdater);
+    el.addEventListener('change', opdater);
+    el.addEventListener('focusout', e => { if (e.target.matches('#p-start,#p-slut,[data-pf=start],[data-pf=slut]')) { normalisérTid(e.target); opdater(); } });
+
+    const gem = (næste = false) => {
+      visFejl = true;
+      const b = opdater();
+      if (b.fejl.length) { $('[data-p=fejl]').scrollIntoView({ block: 'nearest' }); return; }
+      const felter = { ...b.r, kilde: kilde?.kilde || (fraTimer ? 'timer' : 'manuel') };
+      const gemPauser = (arbId, pauser, eksisterende = []) => {
+        const beholdt = new Set();
+        for (const p of pauser) {
+          const data = { arbejde_id: arbId, start_dato: p.start_dato, start_tid: p.start_tid, slut_dato: p.slut_dato, slut_tid: p.slut_tid, varighed_min: p.varighed_min, betalt: p.betalt };
+          if (p.id && eksisterende.some(x => x.id === p.id)) { DATA.ret('Pauser', p.id, data); beholdt.add(p.id); } else DATA.opret('Pauser', data);
+        }
+        for (const x of eksisterende) if (!beholdt.has(x.id)) DATA.slet('Pauser', x.id);
+      };
+      if (id) {
+        DATA.ret('Arbejdstid', id, felter);
+        gemPauser(id, b.pauser, REG.pauser(id));
+        UI.besked('Registreringen er gemt.', 'ok');
+      } else {
+        const datoer = [f.dato, ...f.ekstraDatoer.filter(d => U.erGyldigDato(d) && d !== f.dato)];
+        for (const d of datoer) {
+          const forskyd = U.dageMellem(f.dato, d);
+          const r = { ...felter, dato: d, start_dato: d };
+          if (r.slut_dato) r.slut_dato = U.datoPlus(r.slut_dato, forskyd);
+          if (r.start_tid) { r.start_offset = TID.offsetFor(d, r.start_tid); r.slut_offset = TID.offsetFor(r.slut_dato, r.slut_tid); r.effektiv_min = BEREGN.effektiv(r, b.pauser.map(p => ({ ...p, start_dato: U.datoPlus(p.start_dato, forskyd), slut_dato: U.datoPlus(p.slut_dato, forskyd) }))); }
+          const ny = DATA.opret('Arbejdstid', r);
+          gemPauser(ny.id, b.pauser.map(p => ({ ...p, id: null, start_dato: U.datoPlus(p.start_dato, forskyd), slut_dato: U.datoPlus(p.slut_dato, forskyd) })));
+        }
+        if (fraTimer) DATA.fjern('Timer', fraTimer.id);
+        UI.besked(datoer.length > 1 ? `${datoer.length} registreringer er gemt.` : 'Registreringen er gemt.', 'ok');
+      }
+      DATA.brugAnledning(f.anledning);
+      if (næste) { const d = U.datoPlus(f.dato, 1); luk(); åbn({ dato: d }); const p = aktuelt; if (p) { p.el.querySelector('#p-start').value = U.fmtTid(f.start ? U.parseTid(f.start) : ''); p.el.querySelector('#p-slut').value = U.fmtTid(f.slut ? U.parseTid(f.slut) : ''); p.el.querySelector('#p-pause').value = f.pause; p.el.querySelector('#p-anl').value = f.anledning; p.el.dispatchEvent(new Event('input')); } }
+      else luk();
+    };
+
+    el.addEventListener('click', async e => {
+      const chip = e.target.closest('[data-anl]');
+      if (chip) { $('#p-anl').value = chip.dataset.anl; opdater(); return; }
+      const k = e.target.closest('[data-p]'); if (!k || k.tagName === 'DIV') return;
+      const h = k.dataset.p;
+      if (h === 'luk') return luk();
+      if (h === 'skift-varighed') { læs(); f.kunVarighed = !f.kunVarighed; tegnVarighed(); opdater(); }
+      if (h === 'ny-pause') { læs(); f.pauser.push({ start: '', slut: '', betalt: false }); tegnPauser(); el.querySelector('[data-p=pauser] [data-i]:last-child input')?.focus(); }
+      if (h === 'fjern-pause') { læs(); f.pauser.splice(+k.closest('[data-i]').dataset.i, 1); tegnPauser(); opdater(); }
+      if (h === 'ny-dato') { læs(); f.ekstraDatoer.push(U.datoPlus(f.ekstraDatoer[f.ekstraDatoer.length - 1] || f.dato, 1)); tegnDatoer(); opdater(); }
+      if (h === 'fjern-dato') { læs(); f.ekstraDatoer.splice(+k.closest('[data-i]').dataset.i, 1); tegnDatoer(); }
+      if (h === 'hent-kopi') {
+        const d = $('#p-kopi').value;
+        const kandidat = REG.aktive().filter(r => r.dato === d && r.start_tid).sort((a, b) => a.start_tid.localeCompare(b.start_tid))[0];
+        if (!kandidat) return UI.besked('Der er ingen registrering med tidspunkter den dag.', 'advarsel');
+        $('#p-start').value = U.fmtTid(kandidat.start_tid); $('#p-slut').value = U.fmtTid(kandidat.slut_tid); $('#p-pause').value = kandidat.pause_min ?? '';
+        if (kandidat.anledning) $('#p-anl').value = kandidat.anledning;
+        opdater();
+      }
+      if (h === 'gem') gem(false);
+      if (h === 'gem-naeste') gem(true);
+      if (h === 'dupliker') { luk(); åbn({ kopiAf: id }); }
+      if (h === 'slet') { if (await UI.bekræft('Slet registrering', 'Registreringen slettes. Du kan fortryde lige bagefter.', 'Slet', 'Annullér', true)) { sletReg(id); luk(); } }
+      if (h === 'kasser') { if (await UI.bekræft('Kassér tidsregistrering', 'Den igangværende tidsregistrering slettes uden at blive gemt.', 'Kassér', 'Annullér', true)) { DATA.fjern('Timer', fraTimer.id); luk(); } }
+    });
+    tegnPauser(); tegnDatoer(); tegnVarighed(); opdater();
+    setTimeout(() => (f.start ? $('#p-anl') : $('#p-start')).focus(), 0);
+  }
+  function sletReg(id) {
+    const pauser = REG.pauser(id).map(p => p.id);
+    DATA.slet('Arbejdstid', id);
+    for (const p of pauser) DATA.slet('Pauser', p);
+    UI.besked('Registreringen er slettet.', 'info', { handling: { tekst: 'Fortryd', fn: () => { DATA.ret('Arbejdstid', id, { slettet: null }); for (const p of pauser) DATA.ret('Pauser', p, { slettet: null }); } } });
+  }
+  return { åbn, luk, beregn, sletReg, aktuelt: () => aktuelt };
+})();
+HANDLINGER['ny-registrering'] = () => PANEL.åbn();
+HANDLINGER['registrer-idag'] = () => PANEL.åbn({ dato: TID.idag() });
+HANDLINGER['ret-registrering'] = el => PANEL.åbn({ id: el.dataset.id });
+
+/* ================================================================
+   SKÆRME
+   ================================================================ */
+const SKÆRM = GS.SKÆRM = {};
+const tom = t => `<div class="tom">${t}</div>`;
+const advarselBoks = (tekst, niveau = 'gul') => `<div class="advarsel a-${niveau}">${ikon(niveau === 'blaa' ? 'info' : 'advarsel')}<div>${tekst}</div></div>`;
+
+/* ---------- Velkomst (ingen fil åben) ---------- */
+SKÆRM.velkomst = () => {
+  const fsa = HENT.understøtterFilAdgang();
+  setTimeout(async () => {
+    const h = await FIL.seneste();
+    const boks = document.getElementById('seneste-boks');
+    if (h && boks) boks.innerHTML = `<button class="knap primaer stor" data-h="aabn-seneste">${ikon('fil')}Åbn seneste arbejdstidsfil: ${U.esc(h.name)}</button>`;
+  }, 0);
+  return `<div class="velkomst">
+    <h1>Arbejdstid &amp; Genetillæg</h1>
+    <p class="daempet" style="margin:0">Registrér din arbejdstid én gang. Alle data gemmes i din egen Excel-fil, <b>Arbejdstid.xlsx</b>, som du selv vælger placeringen af, fx i din Dropbox-mappe.</p>
+    <div class="kort gitter" style="gap:12px">
+      ${fsa ? `<div id="seneste-boks"></div>
+        <div class="raekke"><button class="knap" data-h="aabn-fil">${ikon('fil')}Åbn arbejdstidsfil</button><button class="knap" data-h="opret-fil">${ikon('plus')}Opret ny arbejdstidsfil</button></div>
+        <p class="lille daempet" style="margin:0">Ligger filen i din lokale Dropbox-mappe, sørger Dropbox for at synkronisere den mellem dine enheder.</p>`
+      : `${advarselBoks('Din browser kan ikke gemme direkte i en fil (det gælder Safari og Firefox). Du kan stadig åbne din arbejdstidsfil og gemme ændringerne som en ny fil (download). Brug Chrome eller Edge på en computer for at gemme direkte i filen.', 'blaa')}
+        <div class="raekke"><label class="knap primaer">${ikon('fil')}Åbn arbejdstidsfil<input type="file" accept=".xlsx" class="sr" data-upload></label><button class="knap" data-h="opret-fil">${ikon('plus')}Opret ny arbejdstidsfil</button></div>`}
+    </div>
+    <p class="lille daempet" style="margin:0">Appen har ingen server. Dine data forlader ikke din computer, undtagen til den fil, du vælger. Browseren gemmer en midlertidig sikkerhedskopi af ikke-gemte ændringer.</p>
+  </div>`;
+};
+HANDLINGER['aabn-seneste'] = async () => { const h = await FIL.seneste(); if (h) await FIL.åbnHandle(h, true); };
+HANDLINGER['aabn-fil'] = async () => {
+  if (DATA.aendret && !(await UI.bekræft('Ikke-gemte ændringer', 'Der er ændringer, som ikke er gemt i den nuværende fil. De bevares i browseren, men vil du skifte fil alligevel?', 'Skift fil'))) return;
+  if (HENT.understøtterFilAdgang()) await FIL.vælgOgÅbn();
+  else { const i = document.createElement('input'); i.type = 'file'; i.accept = '.xlsx'; i.onchange = () => i.files[0] && FIL.åbnUpload(i.files[0]).catch(e => UI.besked(e.message, 'fejl')); i.click(); }
+};
+document.addEventListener('change', e => { if (e.target.matches('[data-upload]') && e.target.files[0]) FIL.åbnUpload(e.target.files[0]).catch(err => UI.besked(err.message, 'fejl')); });
+HANDLINGER['opret-fil'] = async () => {
+  const { el, luk } = UI.dialog(`<h2>Opret ny arbejdstidsfil</h2>
+    <p style="margin:0" class="daempet">Udfyld det, du kender nu. Alt kan ændres senere under Indstillinger.</p>
+    <div class="gitter g2" style="gap:10px">
+      <div class="felt"><label for="o-navn">Fulde navn</label><input id="o-navn" autocomplete="name" autofocus></div>
+      <div class="felt"><label for="o-nr">Medarbejdernummer</label><input id="o-nr" inputmode="numeric"></div>
+      <div class="felt"><label for="o-start">Standard start</label><input id="o-start" placeholder="fx 9.00"></div>
+      <div class="felt"><label for="o-slut">Standard slut</label><input id="o-slut" placeholder="fx 17.00"></div>
+      <div class="felt"><label for="o-pause">Standard ubetalt pause (min)</label><input id="o-pause" inputmode="numeric"></div>
+    </div>
+    <p class="lille daempet" style="margin:0">${HENT.understøtterFilAdgang() ? 'Du vælger derefter, hvor filen skal gemmes. Vælg fx en mappe i Dropbox.' : 'Filen bliver downloadet. Flyt den derefter til den mappe, du vil bruge, fx i Dropbox.'}</p>
+    <div class="fod"><button class="knap" data-v="nej">Annullér</button><button class="knap primaer" data-v="ja">Opret fil</button></div>`);
+  el.querySelector('[data-v=nej]').onclick = luk;
+  el.querySelector('[data-v=ja]').onclick = async () => {
+    const v = s => el.querySelector(s).value.trim();
+    const profil = { navn: v('#o-navn'), medarbejdernummer: v('#o-nr'), standard_start: U.parseTid(v('#o-start')), standard_slut: U.parseTid(v('#o-slut')), standard_pause_min: v('#o-pause') ? Number(v('#o-pause')) : null };
+    luk();
+    try { await FIL.opret(profil); UI.besked('Arbejdstidsfilen er oprettet.', 'ok'); }
+    catch (e) { if (e.name !== 'AbortError') UI.besked(e.message, 'fejl'); }
+  };
+};
+
+/* ---------- Overblik ---------- */
+SKÆRM.overblik = () => {
+  const idag = TID.idag(), m = DATA.medarbejder();
+  const man = U.mandag(idag), uge = U.isoUge(idag);
+  const md0 = idag.slice(0, 8) + '01', aar0 = idag.slice(0, 5) + '01-01';
+  const sumP = (a, b) => REG.sum(REG.iPeriode(a, b));
+  const fliser = [
+    ['I dag', U.fmtDato(idag, 'lang'), sumP(idag, idag)],
+    ['Uge ' + uge.uge, U.fmtDato(man, 'tal') + '–' + U.fmtDato(U.datoPlus(man, 6), 'tal'), sumP(man, U.datoPlus(man, 6))],
+    [U.MAANEDER[+idag.slice(5, 7) - 1].replace(/^./, c => c.toUpperCase()), idag.slice(0, 4), sumP(md0, idag.slice(0, 8) + '31')],
+    ['År ' + idag.slice(0, 4), '', sumP(aar0, idag.slice(0, 4) + '-12-31')],
+  ];
+  const adv = [];
+  if (!m.navn || !m.medarbejdernummer) adv.push(advarselBoks('Din medarbejderprofil mangler navn eller medarbejdernummer. <a href="#indstillinger">Udfyld profilen</a>.', 'blaa'));
+  const st = GEM.status();
+  if (DATA.aendret && st.niveau === 'fejl') adv.push(advarselBoks('<b>Ændringerne er bevaret lokalt, men er endnu ikke gemt i Excel-filen.</b> <button class="linkknap" data-h="gem">Prøv igen</button>', 'roed'));
+  if (DATA.adapter?.erDownload && DATA.aendret) adv.push(advarselBoks('Der er ændringer, som ikke er gemt i en fil. <button class="linkknap" data-h="gem">Download den opdaterede fil</button>.'));
+  const fejl = DATA.rapport.filter(r => r.niveau === 'fejl');
+  if (fejl.length) adv.push(advarselBoks(`Arbejdstidsfilen har ${fejl.length} problem(er), der skal løses. <a href="#indstillinger/data">Se valideringsrapporten</a>.`, 'roed'));
+  const par = BEREGN.overlap(REG.aktive());
+  for (const [a] of par.slice(0, 5)) { const r = DATA.find('Arbejdstid', a); adv.push(advarselBoks(`Overlappende arbejdsperioder ${U.fmtDato(r.dato)}. <button class="linkknap" data-h="ret-registrering" data-id="${r.id}">Ret registreringen</button>`)); }
+  const mangler = REG.aktive().filter(r => r.mangler_tider);
+  if (mangler.length) adv.push(advarselBoks(`${mangler.length} registrering(er) har kun en samlet varighed. Der mangler oplysninger til beregning af genetillæg.`, 'blaa'));
+  const seneste = REG.aktive().slice().sort((a, b) => (b.dato + (b.start_tid || '')).localeCompare(a.dato + (a.start_tid || ''))).slice(0, 6);
+  const std = m.standard_start && m.standard_slut ? ` ${U.fmtTid(m.standard_start)}–${U.fmtTid(m.standard_slut)}` : '';
+  return `
+    <div class="raekke">
+      <button class="knap primaer stor" data-h="registrer-idag">${ikon('plus')}Registrér i dag${U.esc(std)}</button>
+      <button class="knap stor" data-h="ny-registrering">Registrér arbejdstid</button>
+    </div>
+    ${timerKort()}
+    <div class="gitter g4">${fliser.map(([t, u, s]) => `<div class="kort"><div class="etiket">${U.esc(t)}</div><div class="tal">${U.fmtVarighed(s)}</div><div class="lille daempet">${U.esc(u)}</div></div>`).join('')}</div>
+    ${adv.length ? `<div class="kort"><h2>Advarsler</h2><div class="gitter" style="gap:8px">${adv.join('')}</div></div>` : ''}
+    <div class="kort"><h2>Seneste registreringer<a class="hoejre" href="#arbejdstid">Se alle</a></h2>
+      ${seneste.length ? `<div class="tabelboks"><table><tbody>${seneste.map(r => `<tr><td>${U.fmtDato(r.dato)}</td><td>${r.start_tid ? U.fmtTid(r.start_tid) + '–' + U.fmtTid(r.slut_tid) : '<span class="maerke m-gul">kun varighed</span>'}</td><td class="n">${U.fmtVarighed(REG.effektiv(r))}</td><td>${U.esc(r.anledning || '')}</td><td class="n"><button class="knap lille" data-h="ret-registrering" data-id="${r.id}">Ret</button></td></tr>`).join('')}</tbody></table></div>` : tom('Ingen registreringer endnu. Brug knappen <b>Registrér i dag</b> eller <b>Start arbejdstid</b>.')}
+    </div>
+    <p class="lille daempet" style="margin:0">Normtid, timebalance, kalender og genetillæg kommer i de næste faser.</p>`;
+};
+
+/* ---------- Arbejdstid (oversigt) ---------- */
+const LISTE = GS.LISTE = { periode: 'maaned', fra: '', til: '', søg: '', ugedag: '', type: '', konst: '', sort: 'dato', retning: -1, valgte: new Set() };
+function listePeriode() {
+  const idag = TID.idag();
+  switch (LISTE.periode) {
+    case 'maaned': return [idag.slice(0, 8) + '01', idag.slice(0, 8) + '31'];
+    case 'forrige': { const d = U.datoPlus(idag.slice(0, 8) + '01', -1); return [d.slice(0, 8) + '01', d]; }
+    case 'aar': return [idag.slice(0, 4) + '-01-01', idag.slice(0, 4) + '-12-31'];
+    case 'selv': return [LISTE.fra || '0000-01-01', LISTE.til || '9999-12-31'];
+    default: return ['0000-01-01', '9999-12-31'];
+  }
+}
+function listeRækker() {
+  const [fra, til] = listePeriode();
+  const q = LISTE.søg.trim().toLowerCase();
+  let r = REG.aktive().filter(x => x.dato >= fra && x.dato <= til);
+  if (q) r = r.filter(x => [x.anledning, x.bemaerkning, x.arbejdstype, U.fmtDato(x.dato, 'tal')].some(v => v && String(v).toLowerCase().includes(q)));
+  if (LISTE.ugedag) r = r.filter(x => U.ugedag(x.dato) === +LISTE.ugedag);
+  if (LISTE.type) r = r.filter(x => (x.arbejdstype || '') === (LISTE.type === '–' ? '' : LISTE.type));
+  if (LISTE.konst) r = r.filter(x => !!x.konstitution === (LISTE.konst === 'ja'));
+  const nøgle = { dato: x => x.dato + (x.start_tid || ''), start: x => x.start_tid || '', slut: x => x.slut_tid || '', eff: x => REG.effektiv(x), anledning: x => (x.anledning || '').toLowerCase(), type: x => (x.arbejdstype || '').toLowerCase() }[LISTE.sort];
+  r.sort((a, b) => { const A = nøgle(a), B = nøgle(b); return (A < B ? -1 : A > B ? 1 : 0) * LISTE.retning; });
+  return r;
+}
+function tegnListe() {
+  const boks = document.getElementById('liste-tabel'); if (!boks) return;
+  const r = listeRækker(), ov = REG.overlapIds();
+  for (const id of [...LISTE.valgte]) if (!r.some(x => x.id === id)) LISTE.valgte.delete(id);
+  const th = (k, t, kl = '') => `<th class="sorterbar ${kl}" data-sort="${k}" aria-sort="${LISTE.sort === k ? (LISTE.retning > 0 ? 'ascending' : 'descending') : 'none'}">${t}${LISTE.sort === k ? (LISTE.retning > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+  const sum = REG.sum(r);
+  boks.innerHTML = r.length ? `<div class="tabelboks"><table>
+    <thead><tr><th><input type="checkbox" aria-label="Vælg alle" data-vaelg-alle${r.length && r.every(x => LISTE.valgte.has(x.id)) ? ' checked' : ''}></th>${th('dato', 'Dato')}<th class="skjul-mobil">Ugedag</th>${th('start', 'Start')}${th('slut', 'Slut')}<th class="n">Pause</th>${th('eff', 'Effektiv', 'n')}${th('anledning', 'Anledning')}<th class="skjul-mobil sorterbar" data-sort="type">Arbejdstype</th><th class="skjul-mobil">Konst.</th><th></th><th></th></tr></thead>
+    <tbody>${r.map(x => {
+      const adv = [];
+      if (ov.has(x.id)) adv.push('<span class="maerke m-gul" title="Overlapper en anden registrering">Overlap</span>');
+      if (x.mangler_tider) adv.push('<span class="maerke m-blaa" title="Kun samlet varighed">Kun varighed</span>');
+      if (BEREGN.tidsskifte(x)) adv.push('<span class="maerke m-graa" title="Sommer-/vintertid">Tidsskifte</span>');
+      return `<tr><td><input type="checkbox" aria-label="Vælg" data-vaelg="${x.id}"${LISTE.valgte.has(x.id) ? ' checked' : ''}></td>
+      <td style="white-space:nowrap">${U.fmtDato(x.dato, 'tal')}</td><td class="skjul-mobil">${U.UGEDAGE[U.ugedag(x.dato)]}</td>
+      <td>${U.fmtTid(x.start_tid)}</td><td>${U.fmtTid(x.slut_tid)}${x.slut_dato && x.slut_dato !== x.dato ? ' <span class="lille daempet">+1</span>' : ''}</td>
+      <td class="n">${U.esc(REG.pauseTekst(x))}</td><td class="n">${U.fmtVarighed(REG.effektiv(x))}</td>
+      <td>${U.esc(x.anledning || '')}${x.bemaerkning ? `<div class="lille daempet">${U.esc(x.bemaerkning)}</div>` : ''}</td><td class="skjul-mobil">${U.esc(x.arbejdstype || '')}</td>
+      <td class="skjul-mobil">${x.konstitution ? 'Ja' : ''}</td><td>${adv.join(' ')}</td>
+      <td class="n" style="white-space:nowrap"><button class="knap lille" data-h="ret-registrering" data-id="${x.id}">Ret</button></td></tr>`;
+    }).join('')}</tbody>
+    <tfoot><tr><td></td><td colspan="5">${r.length} registrering${r.length === 1 ? '' : 'er'}</td><td class="n">${U.fmtVarighed(sum)}</td><td colspan="5" class="lille daempet">${U.fmtTimerDec(sum)} timer</td></tr></tfoot>
+  </table></div>` : tom('Ingen registreringer matcher filtrene.');
+  const n = LISTE.valgte.size;
+  const mb = document.getElementById('massebar');
+  if (mb) mb.innerHTML = n ? `<b>${n} valgt</b><button class="knap lille" data-h="masse-anledning">Sæt anledning</button><button class="knap lille" data-h="masse-type">Sæt arbejdstype</button><button class="knap lille" data-h="masse-konst">Markér konstitution</button><button class="knap lille fare" data-h="masse-slet">Slet</button><button class="linkknap lille" data-h="masse-fravaelg">Fravælg</button>` : '';
+}
+SKÆRM.arbejdstid = () => {
+  const typer = [...new Set(REG.aktive().map(r => r.arbejdstype).filter(Boolean))];
+  return `
+    <div class="raekke"><button class="knap primaer" data-h="ny-registrering">${ikon('plus')}Registrér arbejdstid</button>${TIMER.aktiv() ? '' : `<button class="knap" data-h="timer-start">${ikon('play')}Start arbejdstid</button>`}</div>
+    ${TIMER.aktiv() ? timerKort() : ''}
+    <div class="kort">
+      <div class="raekke" style="margin-bottom:12px">
+        <div class="felt" style="width:170px"><label for="l-periode">Periode</label><select id="l-periode">${[['maaned', 'Denne måned'], ['forrige', 'Forrige måned'], ['aar', 'Dette år'], ['alle', 'Alle'], ['selv', 'Selvvalgt periode']].map(([v, t]) => `<option value="${v}"${LISTE.periode === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div class="felt${LISTE.periode === 'selv' ? '' : ' skjult'}" data-selv><label for="l-fra">Fra</label><input type="date" id="l-fra" value="${U.esc(LISTE.fra)}"></div>
+        <div class="felt${LISTE.periode === 'selv' ? '' : ' skjult'}" data-selv><label for="l-til">Til</label><input type="date" id="l-til" value="${U.esc(LISTE.til)}"></div>
+        <div class="felt" style="flex:1;min-width:160px"><label for="l-søg">Søg</label><input id="l-søg" type="search" placeholder="Anledning, bemærkning …" value="${U.esc(LISTE.søg)}"></div>
+        <div class="felt"><label for="l-ugedag">Ugedag</label><select id="l-ugedag"><option value="">Alle</option>${[1, 2, 3, 4, 5, 6, 7].map(d => `<option value="${d}"${+LISTE.ugedag === d ? ' selected' : ''}>${U.UGEDAGE[d]}</option>`).join('')}</select></div>
+        <div class="felt"><label for="l-type">Arbejdstype</label><select id="l-type"><option value="">Alle</option><option value="–"${LISTE.type === '–' ? ' selected' : ''}>Uden type</option>${[...new Set([...ARBEJDSTYPER, ...typer])].map(t => `<option${LISTE.type === t ? ' selected' : ''}>${U.esc(t)}</option>`).join('')}</select></div>
+        <div class="felt"><label for="l-konst">Konstitution</label><select id="l-konst"><option value="">Alle</option><option value="ja"${LISTE.konst === 'ja' ? ' selected' : ''}>Med</option><option value="nej"${LISTE.konst === 'nej' ? ' selected' : ''}>Uden</option></select></div>
+      </div>
+      <div id="massebar" class="raekke tæt" style="margin-bottom:8px"></div>
+      <div id="liste-tabel"></div>
+    </div>`;
+};
+SKÆRM.efter_arbejdstid = () => {
+  const ind = document.getElementById('indhold');
+  const læs = () => {
+    LISTE.periode = ind.querySelector('#l-periode').value; LISTE.fra = ind.querySelector('#l-fra').value; LISTE.til = ind.querySelector('#l-til').value;
+    LISTE.søg = ind.querySelector('#l-søg').value; LISTE.ugedag = ind.querySelector('#l-ugedag').value; LISTE.type = ind.querySelector('#l-type').value; LISTE.konst = ind.querySelector('#l-konst').value;
+    ind.querySelectorAll('[data-selv]').forEach(e => e.classList.toggle('skjult', LISTE.periode !== 'selv'));
+    tegnListe();
+  };
+  ind.querySelectorAll('#l-periode,#l-fra,#l-til,#l-ugedag,#l-type,#l-konst').forEach(e => e.onchange = læs);
+  ind.querySelector('#l-søg').oninput = U.debounce(læs, 150);
+  ind.querySelector('#liste-tabel').addEventListener('click', e => {
+    const th = e.target.closest('[data-sort]');
+    if (th) { const k = th.dataset.sort; if (LISTE.sort === k) LISTE.retning *= -1; else { LISTE.sort = k; LISTE.retning = k === 'dato' ? -1 : 1; } tegnListe(); }
+  });
+  ind.querySelector('#liste-tabel').addEventListener('change', e => {
+    if (e.target.matches('[data-vaelg]')) { e.target.checked ? LISTE.valgte.add(e.target.dataset.vaelg) : LISTE.valgte.delete(e.target.dataset.vaelg); tegnListe(); }
+    if (e.target.matches('[data-vaelg-alle]')) { const r = listeRækker(); if (e.target.checked) r.forEach(x => LISTE.valgte.add(x.id)); else LISTE.valgte.clear(); tegnListe(); }
+  });
+  tegnListe();
+};
+HANDLINGER['masse-fravaelg'] = () => { LISTE.valgte.clear(); tegnListe(); };
+HANDLINGER['masse-anledning'] = async () => {
+  const v = await UI.spørg('Sæt anledning', `Anledning for ${LISTE.valgte.size} registreringer`, '', DATA.anledninger().map(a => a.navn));
+  if (v == null) return;
+  for (const id of LISTE.valgte) DATA.ret('Arbejdstid', id, { anledning: v });
+  DATA.brugAnledning(v); UI.besked(`Anledningen er sat på ${LISTE.valgte.size} registreringer.`, 'ok');
+};
+HANDLINGER['masse-type'] = async () => {
+  const v = await UI.spørg('Sæt arbejdstype', `Arbejdstype for ${LISTE.valgte.size} registreringer`, '', ARBEJDSTYPER);
+  if (v == null) return;
+  for (const id of LISTE.valgte) DATA.ret('Arbejdstid', id, { arbejdstype: v });
+};
+HANDLINGER['masse-konst'] = async () => {
+  if (!(await UI.bekræft('Markér konstitution', `${LISTE.valgte.size} registreringer markeres som dage med konstitution.`, 'Markér'))) return;
+  for (const id of LISTE.valgte) DATA.ret('Arbejdstid', id, { konstitution: true });
+};
+HANDLINGER['masse-slet'] = async () => {
+  const ids = [...LISTE.valgte];
+  if (!(await UI.bekræft('Slet registreringer', `${ids.length} registreringer slettes. Du kan fortryde lige bagefter.`, 'Slet', 'Annullér', true))) return;
+  const pauser = ids.flatMap(id => REG.pauser(id).map(p => p.id));
+  ids.forEach(id => DATA.slet('Arbejdstid', id)); pauser.forEach(p => DATA.slet('Pauser', p));
+  LISTE.valgte.clear();
+  UI.besked(`${ids.length} registreringer er slettet.`, 'info', { handling: { tekst: 'Fortryd', fn: () => { ids.forEach(id => DATA.ret('Arbejdstid', id, { slettet: null })); pauser.forEach(p => DATA.ret('Pauser', p, { slettet: null })); } } });
+};
+
+/* ---------- Indstillinger ---------- */
+SKÆRM.indstillinger = () => {
+  const m = DATA.medarbejder();
+  const nr = m.medarbejdernummer || '';
+  const nrAdv = nr && !(/^[1-9]\d{2,3}$/.test(nr)) ? '<div class="hjaelp" style="color:var(--gul)">Lønbilagsskabelonen accepterer kun hele tal fra 100 til 9999 uden foranstillet nul (beslutning B4).</div>' : '';
+  const anl = (DATA.tabeller.Anledninger || []).slice().sort((a, b) => a.navn.localeCompare(b.navn, 'da'));
+  const tema = (() => { try { return localStorage.getItem('gs_tema') || 'system'; } catch (e) { return 'system'; } })();
+  const rap = DATA.rapport;
+  const st = GEM.status();
+  return `
+  <div class="kort" id="medarbejder"><h2>Medarbejderprofil</h2>
+    <form data-form="profil" class="gitter g3" style="gap:12px">
+      <div class="felt"><label for="i-navn">Fulde navn</label><input id="i-navn" name="navn" value="${U.esc(m.navn || '')}" autocomplete="name"></div>
+      <div class="felt"><label for="i-nr">Medarbejdernummer</label><input id="i-nr" name="medarbejdernummer" value="${U.esc(nr)}" inputmode="numeric">${nrAdv}<div class="hjaelp">Gemmes som tekst, så foranstillede nuller bevares.</div></div>
+      <div class="felt"><label for="i-mail">E-mail til lønningsbogholderiet</label><input id="i-mail" name="email_loen" type="email" value="${U.esc(m.email_loen || '')}"></div>
+      <div class="felt"><label for="i-start">Standard start</label><input id="i-start" name="standard_start" value="${U.esc(U.fmtTid(m.standard_start || ''))}" placeholder="fx 9.00"></div>
+      <div class="felt"><label for="i-slut">Standard slut</label><input id="i-slut" name="standard_slut" value="${U.esc(U.fmtTid(m.standard_slut || ''))}" placeholder="fx 17.00"></div>
+      <div class="felt"><label for="i-pause">Standard ubetalt pause (min)</label><input id="i-pause" name="standard_pause_min" inputmode="numeric" value="${U.esc(m.standard_pause_min ?? '')}"></div>
+      <div class="felt"><label for="i-anl">Standardanledning</label><input id="i-anl" name="standard_anledning" list="i-anl-liste" value="${U.esc(m.standard_anledning || '')}"><datalist id="i-anl-liste">${DATA.anledninger().map(a => `<option value="${U.esc(a.navn)}">`).join('')}</datalist></div>
+      <div class="felt" style="align-self:end"><button class="knap primaer" type="submit">Gem profil</button></div>
+    </form>
+    <p class="lille daempet" style="margin:12px 0 0">Normtid pr. ugedag og startsaldo for timebalancen kommer i fase 2.</p>
+  </div>
+
+  <div class="kort" id="anledninger"><h2>Anledninger<span class="hoejre">Forslag ved registrering</span></h2>
+    <div class="tabelboks"><table><thead><tr><th>Anledning</th><th class="n">Brugt</th><th>Senest</th><th>Vises</th><th></th></tr></thead><tbody>
+      ${anl.map(a => `<tr><td>${U.esc(a.navn)}</td><td class="n">${a.antal_brug || 0}</td><td class="lille daempet">${U.esc(U.fmtTidspunkt(a.senest_brugt))}</td><td><label class="afkryds"><input type="checkbox" data-anl-vis="${U.esc(a.navn)}"${a.skjult ? '' : ' checked'}> Vis</label></td><td class="n"><button class="knap lille" data-h="anl-omdoeb" data-navn="${U.esc(a.navn)}">Omdøb</button> <button class="knap lille fare" data-h="anl-slet" data-navn="${U.esc(a.navn)}">Slet</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="raekke" style="margin-top:10px"><button class="knap" data-h="anl-ny">${ikon('plus')}Ny anledning</button><span class="lille daempet">Ændringer her påvirker kun forslagene, ikke eksisterende registreringer.</span></div>
+  </div>
+
+  <div class="kort" id="data"><h2>Data og lagring</h2>
+    <table><tbody>
+      <tr><td class="daempet">Arbejdstidsfil</td><td><b>${U.esc(DATA.adapter?.navn || '')}</b> · ${U.esc(DATA.adapter?.type || '')}</td></tr>
+      <tr><td class="daempet">Status</td><td>${U.esc(st.tekst)}${st.tid ? ' · ' + U.esc(U.fmtTidspunkt(st.tid)) : ''}</td></tr>
+      <tr><td class="daempet">Filrevision</td><td>${U.esc(DATA.meta.fil_revision || '–')} · senest gemt ${U.esc(U.fmtTidspunkt(DATA.meta.senest_gemt) || '–')}${DATA.meta.senest_gemt_af_enhed ? ' af ' + U.esc(DATA.meta.senest_gemt_af_enhed) : ''}</td></tr>
+      <tr><td class="daempet">Denne enhed</td><td><button class="linkknap" data-h="enhed-navn">${U.esc(ENHED.navn())}</button></td></tr>
+    </tbody></table>
+    <div class="raekke" style="margin-top:12px">
+      <button class="knap" data-h="gem">${ikon('gem')}Gem nu</button>
+      <button class="knap" data-h="aabn-fil">${ikon('fil')}Åbn anden arbejdstidsfil</button>
+      <button class="knap" data-h="opret-fil">${ikon('plus')}Opret ny arbejdstidsfil</button>
+      <button class="knap" data-h="luk-fil">Luk filen</button>
+    </div>
+    ${!HENT.understøtterFilAdgang() ? `<div style="margin-top:12px">${advarselBoks('Browseren kan ikke gemme direkte i filen. Ændringer gemmes som en ny fil (download), som du selv skal flytte til den oprindelige placering. Brug Chrome eller Edge for fuld filadgang.', 'blaa')}</div>` : ''}
+
+    <h3>Valideringsrapport</h3>
+    ${rap.length ? `<div class="gitter" style="gap:6px">${rap.map(r => advarselBoks(U.esc(r.tekst), r.niveau === 'fejl' ? 'roed' : r.niveau === 'advarsel' ? 'gul' : 'blaa')).join('')}</div>
+      ${rap.some(r => r.kode === 'mangler_id' || r.kode === 'dublet_id') ? `<div class="raekke" style="margin-top:8px"><button class="knap" data-h="ret-id">Giv rækkerne nye id'er</button><span class="lille daempet">Rækkerne bevares. Ændringen registreres i ændringsloggen.</span></div>` : ''}`
+      : '<p class="daempet" style="margin:0">Ingen bemærkninger ved seneste indlæsning.</p>'}
+
+    <h3>Sikkerhedskopier</h3>
+    <p class="lille daempet" style="margin:0 0 8px">Seneste backup: ${U.esc(U.fmtTidspunkt(BACKUP.seneste()) || 'ingen')}. Appen gemmer automatisk en kopi i browseren, hver gang filen åbnes (op til ${BACKUP.MAKS}). Browserens data kan gå tabt, hvis browserdata slettes, så tag også backup til en mappe.</p>
+    <div class="raekke"><button class="knap" data-h="backup-nu">Tag backup nu</button>${HENT.understøtterMappe() ? '<button class="knap" data-h="backup-mappe">Vælg backupmappe</button><span class="lille daempet" id="backupmappe-navn"></span>' : ''}<button class="knap" data-h="eksporter-alt">Eksportér alle data</button></div>
+    <div id="backupliste" style="margin-top:10px"></div>
+
+    <h3>Lokal cache</h3>
+    <p class="lille daempet" style="margin:0 0 8px">Rydder browserens kopier (ikke-gemte ændringer, backups og husket fil). Arbejdstidsfilen bliver ikke slettet.</p>
+    <button class="knap fare" data-h="ryd-cache">Ryd lokal cache</button>
+  </div>
+
+  <div class="kort" id="udseende"><h2>Udseende</h2>
+    <div class="raekke">${[['system', 'Følg systemet'], ['lys', 'Lys'], ['moerk', 'Mørk']].map(([v, t]) => `<label class="afkryds"><input type="radio" name="tema" value="${v}"${tema === v ? ' checked' : ''}> ${t}</label>`).join('')}</div>
+  </div>
+  <p class="lille daempet" style="margin:0">Arbejdstid &amp; Genetillæg ${U.esc(APP_VERSION)} · skemaversion ${SKEMA_VERSION} · udviklet af RH</p>`;
+};
+SKÆRM.efter_indstillinger = async () => {
+  const ind = document.getElementById('indhold');
+  const sub = location.hash.split('/')[1];
+  if (sub) document.getElementById(sub)?.scrollIntoView();
+  ind.querySelector('[data-form=profil]').onsubmit = e => {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(e.target));
+    for (const k of ['standard_start', 'standard_slut']) { if (fd[k] && !U.parseTid(fd[k])) return UI.besked('Tidspunktet "' + fd[k] + '" kan ikke læses. Skriv fx 9.00.', 'fejl'); fd[k] = U.parseTid(fd[k]); }
+    if (fd.standard_pause_min !== '' && isNaN(Number(fd.standard_pause_min))) return UI.besked('Pausen skal være et antal minutter.', 'fejl');
+    fd.standard_pause_min = fd.standard_pause_min === '' ? null : Number(fd.standard_pause_min);
+    DATA.sætEnkelt('Medarbejder', fd);
+    UI.besked('Profilen er gemt.', 'ok');
+  };
+  ind.querySelectorAll('[data-anl-vis]').forEach(c => c.onchange = () => { const a = DATA.tabeller.Anledninger.find(x => x.navn === c.dataset.anlVis); if (a) { a.skjult = !c.checked; DATA._log('ret', 'Anledninger', a.navn, ['skjult']); DATA._ændret('anledning'); } });
+  ind.querySelectorAll('input[name=tema]').forEach(r => r.onchange = () => { try { localStorage.setItem('gs_tema', r.value); } catch (e) { } anvendTema(); });
+  const mappe = await IDB.hent('backupMappe').catch(() => null);
+  const mn = document.getElementById('backupmappe-navn'); if (mn && mappe) mn.textContent = 'Backupmappe: ' + mappe.name;
+  const liste = await BACKUP.liste().catch(() => []);
+  const bl = document.getElementById('backupliste');
+  if (bl) bl.innerHTML = liste.length ? `<div class="tabelboks"><table><thead><tr><th>Tidspunkt</th><th>Årsag</th><th>Fil</th><th class="n">Størrelse</th><th></th></tr></thead><tbody>${liste.map(b => `<tr><td>${U.esc(U.fmtTidspunkt(b.tid))}</td><td>${U.esc(b.årsag || '')}</td><td class="lille daempet">${U.esc(b.filnavn || '')}</td><td class="n">${Math.ceil(b.størrelse / 1024)} kB</td><td class="n" style="white-space:nowrap"><button class="knap lille" data-h="backup-hent" data-id="${b.id}">Download</button> <button class="knap lille" data-h="backup-gendan" data-id="${b.id}">Gendan</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="daempet lille" style="margin:0">Ingen backups i browseren endnu.</p>';
+};
+HANDLINGER['anl-ny'] = async () => {
+  const v = (await UI.spørg('Ny anledning', 'Navn'))?.trim(); if (!v) return;
+  if (DATA.tabeller.Anledninger.some(a => a.navn.toLowerCase() === v.toLowerCase())) return UI.besked('Anledningen findes allerede.', 'advarsel');
+  DATA.tabeller.Anledninger.push({ navn: v, antal_brug: 0, senest_brugt: null, skjult: false }); DATA._log('opret', 'Anledninger', v); DATA._ændret('anledning');
+};
+HANDLINGER['anl-omdoeb'] = async el => {
+  const a = DATA.tabeller.Anledninger.find(x => x.navn === el.dataset.navn); if (!a) return;
+  const v = (await UI.spørg('Omdøb anledning', 'Nyt navn', a.navn))?.trim(); if (!v || v === a.navn) return;
+  if (DATA.tabeller.Anledninger.some(x => x !== a && x.navn.toLowerCase() === v.toLowerCase())) return UI.besked('Anledningen findes allerede.', 'advarsel');
+  DATA._log('ret', 'Anledninger', a.navn, ['navn'], a.navn, v); a.navn = v; DATA._ændret('anledning');
+};
+HANDLINGER['anl-slet'] = async el => {
+  if (!(await UI.bekræft('Slet anledning', `"${el.dataset.navn}" fjernes fra forslagene. Eksisterende registreringer ændres ikke.`, 'Slet', 'Annullér', true))) return;
+  const t = DATA.tabeller.Anledninger, i = t.findIndex(x => x.navn === el.dataset.navn);
+  if (i >= 0) { t.splice(i, 1); DATA._log('slet', 'Anledninger', el.dataset.navn); DATA._ændret('anledning'); }
+};
+HANDLINGER['enhed-navn'] = async () => { const v = await UI.spørg('Navn på denne enhed', 'Bruges i filen til at vise, hvor der sidst er gemt', ENHED.navn()); if (v && v.trim()) { ENHED.sæt(v.trim()); UI.tegn(); } };
+HANDLINGER['ret-id'] = async () => { const n = FIL.retIdFejl(); UI.besked(`${n} række(r) har fået nye id'er.`, 'ok'); UI.tegn(); };
+HANDLINGER['luk-fil'] = async () => {
+  if (DATA.aendret && !(await UI.bekræft('Ikke-gemte ændringer', 'Der er ændringer, som ikke er gemt i filen. De bevares i browseren, og du får tilbudt dem, når du åbner filen igen.', 'Luk alligevel'))) return;
+  await IDB.slet('senesteHandle').catch(() => { });
+  DATA.luk(); GEM.sætStatus('Ingen fil åbnet', 'ingen', null); location.hash = ''; UI.tegn();
+};
+HANDLINGER['backup-nu'] = async () => {
+  const r = await BACKUP.tagNu();
+  UI.besked(r.sted === 'mappe' ? `Backuppen er gemt som ${r.navn} i mappen ${r.mappe}.` : `Backuppen er downloadet som ${r.navn}.`, 'ok');
+  UI.tegn();
+};
+HANDLINGER['backup-mappe'] = async () => { const h = await window.showDirectoryPicker({ mode: 'readwrite' }); await IDB.sæt('backupMappe', h); UI.besked('Backups gemmes nu i mappen ' + h.name + '.', 'ok'); UI.tegn(); };
+HANDLINGER['backup-hent'] = async el => { const b = (await IDB.backupAlle()).find(x => x.id === +el.dataset.id); if (b) HENT.download(b.bytes, BACKUP.filnavn(b.tid)); };
+HANDLINGER['backup-gendan'] = async el => {
+  const b = (await IDB.backupAlle()).find(x => x.id === +el.dataset.id); if (!b) return;
+  if (!(await UI.bekræft('Gendan backup', `Alle data i arbejdstidsfilen erstattes med backuppen fra ${U.fmtTidspunkt(b.tid)}. Der tages en backup af de nuværende data først.`, 'Gendan', 'Annullér', true))) return;
+  const ok = await BACKUP.gendan(b.id);
+  UI.besked(ok ? 'Backuppen er gendannet og gemt i filen.' : 'Backuppen er gendannet, men endnu ikke gemt i filen.', ok ? 'ok' : 'advarsel');
+};
+HANDLINGER['eksporter-alt'] = async () => { const { bytes } = await DATA.tilBytes(); HENT.download(bytes, 'Arbejdstid_eksport_' + TID.idag() + '.xlsx'); };
+HANDLINGER['ryd-cache'] = async () => {
+  const tekst = DATA.aendret ? 'Der er ændringer, som ikke er gemt i filen. De går tabt. ' : '';
+  if (!(await UI.bekræft('Ryd lokal cache', tekst + 'Browserens kopier og backups slettes. Arbejdstidsfilen bliver ikke slettet.', 'Ryd cache', 'Annullér', true))) return;
+  await IDB.ryd(); try { localStorage.removeItem('gs_senesteBackup'); localStorage.removeItem('gs_senesteFil'); } catch (e) { }
+  UI.besked('Den lokale cache er ryddet.', 'ok'); UI.tegn();
+};
+
+/* ================================================================
+   OPSTART
+   ================================================================ */
+function anvendTema() {
+  let t = 'system'; try { t = localStorage.getItem('gs_tema') || 'system'; } catch (e) { }
+  if (t === 'system') document.documentElement.removeAttribute('data-tema'); else document.documentElement.setAttribute('data-tema', t);
+}
+GS.start = async function start() {
+  anvendTema();
+  DATA.lyt(hvad => { if (hvad !== 'gemt') UI.tegn(); else UI.tegnStatus(); });
+  GEM.lyt(() => UI.tegnStatus());
+  window.addEventListener('hashchange', UI.tegn);
+  window.addEventListener('beforeunload', e => { if (DATA.aendret) { e.preventDefault(); e.returnValue = ''; } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') GEM.kontrollérEkstern(); });
+  window.addEventListener('focus', () => GEM.kontrollérEkstern());
+  document.addEventListener('keydown', e => { if (e.key === 'n' && (e.altKey) && DATA.åben()) { e.preventDefault(); PANEL.åbn(); } });
+  UI.tegn();
+  if (TESTTILSTAND) return;
+  try {
+    const h = await FIL.seneste();
+    if (h && await new LokalFilAdapter(h).tilladelse(false)) await FIL.åbnHandle(h, false);
+  } catch (e) { console.warn(e); UI.besked('Den seneste arbejdstidsfil kunne ikke åbnes automatisk: ' + e.message, 'advarsel'); }
+  UI.tegn();
+};
+
+GS.start();
+</script>
+</body>
+</html>

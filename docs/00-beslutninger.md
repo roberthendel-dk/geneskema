@@ -2,7 +2,7 @@
 
 Denne log går forud for udviklingsprompten og kravspecifikationen. Hver beslutning har et ID, som koden og testene henviser til.
 
-Status: **Fase 0, afventer godkendelse.** Spørgsmålene B1–B10 skal besvares, før fase 3 (tillæg) og fase 4 (lønbilag) kan afsluttes. Fase 1 og 2 kan begynde uden svar.
+Status: **Fase 0 godkendt 14.12.2026. Fase 1 afsluttet.** Spørgsmålene B1–B10 skal besvares, før fase 3 (tillæg) og fase 4 (lønbilag) kan afsluttes. Fase 1 og 2 kan begynde uden svar.
 
 ---
 
@@ -140,6 +140,9 @@ Kravspecifikationen dækker registrering af ferie og feriefridage, men ikke en s
 | T8 | IndexedDB bruges som cache og til ikke-gemte ændringer (§37). Excel-filen er autoritativ | Krav i kravspecifikationen. Personlige arbejdstidsdata er mindre følsomme end kildedata i Kildekartotek |
 | T9 | Store bededag er officiel helligdag til og med 2023 og en særlig dag fra 2024 | Store bededag blev afskaffet som helligdag ved lov i 2023 med virkning fra 2024 |
 | T10 | Udviklingen sker på branches. Fase 0 ligger på `fase-0` | Repoet var tomt. Du kan gøre `fase-0` til `main`, når fasen er godkendt |
+| T12 | Hele arbejdstidsfilen skrives ved hvert gem. Formatering i ark, som appen ikke kender, går tabt, men indhold og formler bevares (fase 1) | Enklest og mest robust. Brugeren advares i valideringsrapporten |
+| T13 | Klokkeslæt gemmes som tekst `HH:MM` med talformat `@`, så Excel ikke laver dem om til tidsværdier. Appen læser også tidsværdier, hvis brugeren har skrevet dem i Excel | Entydigt og læsbart (fase 1) |
+| T14 | Anledninger forudfyldes med de 13 eksempler fra §9 og sorteres efter brug | Krav i §9 (fase 1) |
 | T11 | `tools/genberegn.py` (Python + LibreOffice headless) bruges til at efterregne lønbilag i testene. Det er ikke en del af appen | Kravet om at sammenligne med skabelonens faktiske resultater (§38) |
 
 ---

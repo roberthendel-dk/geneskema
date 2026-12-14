@@ -1,32 +1,57 @@
 # Arbejdstid & Genetillæg
 
-Personlig webapp til arbejdstidsregistrering, timebalance, genetillæg og konstitutionstillæg. Appen udfylder den officielle lønbilagsskabelon `Genetillaeg-skabelon.xlsx` uden at ændre dens form eller funktion. Alle data ligger i én Excel-fil, `Arbejdstid.xlsx`, lokalt eller på Dropbox.
+Personlig webapp til arbejdstidsregistrering, timebalance, genetillæg og konstitutionstillæg. Appen udfylder den officielle lønbilagsskabelon `Genetillaeg-skabelon.xlsx` uden at ændre dens form eller funktion. Alle data ligger i én Excel-fil, `Arbejdstid.xlsx`, lokalt eller i en Dropbox-mappe.
 
-**Status: fase 0 (analyse og beslutninger).** Der er ingen kørende app endnu.
+**Status: fase 1 (grundfunktioner) er færdig.** Fase 2 (normtid, timebalance, kalender, fravær, helligdage og CSV-import) er næste.
+
+## Det kan appen nu
+
+- Oprette en ny arbejdstidsfil eller åbne en eksisterende og genåbne den seneste automatisk (Chrome og Edge).
+- Registrere arbejdstid manuelt: over midnat, flere perioder samme dag, ubetalte pauser som minutter eller med tidspunkt, betalte pauser, kun samlet varighed, samme tid på flere datoer, kopi fra en anden dag.
+- Start/stop med pause og genoptag. Timeren overlever genindlæsning og genstart, og registreringen kan rettes, før den gemmes.
+- Vise arbejdstidsoversigten med sortering, søgning, filtre (periode, ugedag, arbejdstype, konstitution), totaler og masseændringer.
+- Gemme automatisk ca. 1,5 sekunder efter hver ændring og vise status i topbjælken.
+- Opdage, når filen er ændret på en anden enhed, og flette ændringerne ind. Hvis den samme registrering er ændret begge steder, vælger du selv.
+- Bevare ikke-gemte ændringer i browseren og tilbyde dem igen, når filen åbnes.
+- Tage backup automatisk ved hver åbning og manuelt til en mappe eller som download. Backups kan gendannes.
+- Validere en fil, der er redigeret direkte i Excel. Ukendte ark og kolonner bevares.
+
+## Kom i gang
+
+Appen er én fil, `index.html`, uden byggetrin.
+
+1. **GitHub Pages:** Gå til *Settings → Pages* i repoet, og vælg branchen og mappen `/ (root)`. Appen ligger derefter på `https://roberthendel-dk.github.io/geneskema/`.
+2. **Lokalt:** Kør `python3 -m http.server 8000` i repoets mappe, og åbn `http://localhost:8000/`.
+3. Klik på **Opret ny arbejdstidsfil**, og gem filen fx i `Dropbox/Arbejdstid/Arbejdstid.xlsx`.
+
+Brug Chrome eller Edge på en computer for at gemme direkte i filen. Safari og Firefox kan kun åbne filen og gemme ændringer som en ny download. Direkte Dropbox-adgang, som også virker på iPhone, kommer i fase 5.
 
 ## Indhold
 
 | Sti | Indhold |
 |---|---|
+| `index.html` | Appen |
+| `test.html` | Automatiske tests (kør via en lokal webserver) |
 | `docs/kravspecifikation.md` | Den fulde kravspecifikation |
 | `docs/udviklingsprompt-1.0.md` | Udviklingsprompten |
 | `docs/00-beslutninger.md` | Beslutningslog og åbne spørgsmål (B1–B10) |
-| `docs/01-skabelon.md` | Verificeret kortlægning af skabelonen, formler og formelbegrænsninger |
+| `docs/01-skabelon.md` | Verificeret kortlægning af lønbilagsskabelonen |
 | `docs/02-datamodel.md` | Arkene i `Arbejdstid.xlsx` |
-| `docs/03-arkitektur.md` | Opbygning, dataflow, skabelonmotor og lagring |
-| `docs/04-testplan.md` | Automatiske, LibreOffice- og manuelle tests |
+| `docs/03-arkitektur.md` | Opbygning, dataflow og lagring |
+| `docs/04-testplan.md` | Testplan |
+| `docs/05-testrapport.md` | Testresultater |
 | `skabelon/Genetillaeg-skabelon.xlsx` | Originalen, uændret (SHA-256 `9dfddba8…838dd`) |
-| `mockups/` | Seks statiske skærmskitser. Åbn `mockups/index.html` |
+| `mockups/` | Skærmskitser fra fase 0 |
 | `tools/genberegn.py` | Udfylder skabelonen og genberegner den med LibreOffice |
 
-## Efterregning af skabelonen
+## Kendte begrænsninger
 
-Kræver Python 3 med `openpyxl` og LibreOffice (`soffice`):
-
-```
-python3 -I tools/genberegn.py skabelon/Genetillaeg-skabelon.xlsx tools/testraekker.json /tmp/genberegn
-```
+- Uden File System Access API (Safari, Firefox, iPhone) gemmes ændringer som download, ikke i den oprindelige fil.
+- Appen kan ikke se ændringer fra en anden computer, som Dropbox endnu ikke har synkroniseret. Brug én computer ad gangen.
+- Formatering i ark, som brugeren selv har tilføjet i Excel, går tabt ved næste gem. Indhold og formler bevares.
+- Browserens kopier (ikke-gemte ændringer og backups) forsvinder, hvis browserdata slettes. Tag backup til en mappe.
 
 ## Versionshistorik
 
+- 14.12.2026 – Fase 1: grundfunktioner, arbejdstidsfil, automatisk lagring, konflikthåndtering, backup, registrering, start/stop og oversigt. 46 automatiske tests.
 - 14.12.2026 – Fase 0: analyse, beslutningslog, datamodel, arkitektur, testplan og mockups.
