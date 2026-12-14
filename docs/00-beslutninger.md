@@ -1,0 +1,179 @@
+# 00 – Beslutningslog
+
+Denne log går forud for udviklingsprompten og kravspecifikationen. Hver beslutning har et ID, som koden og testene henviser til.
+
+Status: **Fase 0, afventer godkendelse.** Spørgsmålene B1–B10 skal besvares, før fase 3 (tillæg) og fase 4 (lønbilag) kan afsluttes. Fase 1 og 2 kan begynde uden svar.
+
+---
+
+## Del A – Spørgsmål til brugeren
+
+Appen må ikke opfinde overenskomstregler. Hvert spørgsmål har en anbefaling, men intet bliver brugt i et lønbilag, før du har valgt.
+
+### B1 Weekendens grænser
+
+Skabelonens weekendafsnit tæller bare timer. Den ved ikke, hvornår weekenden begynder.
+
+**Spørgsmål:** Hvornår begynder og slutter weekenden i forhold til genetillæg?
+
+- (a) Lørdag kl. 00.00 til søndag kl. 24.00
+- (b) Fredag kl. 18.00 til søndag kl. 24.00
+- (c) Lørdag kl. 00.00 til mandag kl. 06.00
+- (d) Andet
+
+**Følgefejl:** En vagt søndag kl. 22–02 kan ikke deles i en weekend- og en hverdagsrække, fordi en hverdagsrække ikke kan starte kl. 00.00 (se `01-skabelon.md` §5). Ved (a) og (b) må hele vagten derfor enten afregnes som weekend eller som hverdag (dateret søndag), eller den skal håndteres manuelt.
+
+**Anbefaling:** Vælg efter overenskomsten. Indtil da vises weekendtimer kun som "Kræver kontrol" og kan ikke eksporteres.
+
+### B2 Morgentimer på hverdage
+
+Skabelonen kan ikke rumme hverdagsarbejde, der starter mellem kl. 00.00 og 06.00. Det kan kun komme med som fortsættelse af en vagt fra aftenen før.
+
+**Spørgsmål:** Skal arbejde kl. 00.00–06.00 give lønart 1032, når vagten starter efter midnat (fx en morgenvagt kl. 05–13)?
+
+- (a) Nej, kun aften og nat fra kl. 18 tæller
+- (b) Ja. Appen beregner og viser timerne, men de kan ikke skrives i skabelonen. De markeres "Kan ikke overføres" og skal indberettes på anden vis
+- (c) Andet
+
+**Anbefaling:** Bekræft med lønningsbogholderiet. (b) er sikrest, fordi timerne så ikke forsvinder ubemærket.
+
+### B3 Genberegning af formlerne
+
+Alle formelresultater i skabelonen er gemt som 0. Hvis appen kun udfylder felterne, viser "TIL AFLÆSNING" sandsynligvis 0 i Excel og altid 0 i forhåndsvisninger som Mail og Quick Look. Det kan føre til, at lønbogholderiet aflæser forkerte tal.
+
+At løse det kræver en lille ændring uden for de godkendte felter. Formlerne ændres ikke.
+
+| Mulighed | Hvad ændres | Fordele | Ulemper |
+|---|---|---|---|
+| (a) `fullCalcOnLoad="1"` | Én attribut på `<calcPr>` i `workbook.xml` | Excel og LibreOffice genberegner ved åbning | Forhåndsvisninger viser stadig 0. Excel spørger om at gemme ved lukning |
+| (b) Korrekte cachede værdier | `<v>` i formelcellerne G13:I43, G45:I45, G50:G60, H3:I8 og de skjulte hjælpeceller. Formlerne er uændrede | Alle programmer viser rigtige tal med det samme | Appens simulering skal være præcis. Testes mod LibreOffice ved hver build |
+| (c) Både (a) og (b) | Begge | Rigtige tal overalt, og Excel regner selv efter | Mest kode |
+| (d) Ingen ændring | Intet | Skabelonen er bit for bit som originalen uden for felterne | Risiko for 0 i aflæsningen |
+
+**Anbefaling:** (c). Eksportvalideringen tillader så præcis disse ændringer og intet andet.
+
+### B4 Medarbejdernummer
+
+Kravspecifikationen siger, at nummeret skal gemmes som tekst. Skabelonens B2 tillader kun hele tal 100–9999.
+
+**Forslag:** Appen gemmer nummeret som tekst i `Arbejdstid.xlsx`, men skriver det som tal i skabelonen. Et nummer med foranstillet nul eller uden for 100–9999 stopper eksporten med en forklaring.
+
+### B5 Helligdage og særlige dage
+
+**Spørgsmål:** Vælg for hver dag, hvordan arbejde afregnes og påvirker normtid:
+
+| Dag | Afregning (hverdag, weekend, særskilt, ingen) | Normtid (normal, 0, andet) |
+|---|---|---|
+| Nytårsdag, skærtorsdag, langfredag, påskedag, 2. påskedag, Kr. himmelfart, pinsedag, 2. pinsedag, juledag, 2. juledag | ? | ? |
+| Juleaftensdag, nytårsaftensdag | ? | ? |
+| Grundlovsdag, 1. maj | ? | ? |
+| Store bededag (helligdag til og med 2023) | ? | ? |
+
+Ingen dag er forvalgt. Indtil der er valgt, markeres arbejde på dagen "Kræver kontrol".
+
+**Note:** Skabelonen har ikke et særskilt helligdagsafsnit. Vælges "særskilt", kan timerne ikke skrives i skabelonen og skal indberettes på anden vis.
+
+### B6 Indberetningsfrist
+
+Skabelonen siger "inden 3 mdr.", men ikke fra hvornår.
+
+- (a) 3 måneder fra arbejdsdagen (fx 14.12 → 14.03)
+- (b) 3 måneder fra udgangen af den måned, arbejdet er udført (fx december → 31.03)
+- (c) Andet
+
+**Anbefaling:** (a) er det forsigtigste valg, indtil fristen er bekræftet.
+
+### B7 Konstitutionstillæg
+
+Skabelonen har ét datofelt og ét antal (hele dage) pr. type.
+
+1. Hvilken dato skrives i datofeltet: første dag, sidste dag eller en dato pr. periode?
+2. Hvornår er det 1046 (3–4 dage), og hvornår 1047 (5 dage)? Gælder det pr. sammenhængende periode eller pr. kalenderuge?
+3. Hvad skal ske ved flere perioder i samme måned, når der kun er ét datofelt?
+
+**Forslag:** Appen foreslår gruppering og lønart, men du godkender altid antallet. Flere perioder af samme type fordeles på flere lønbilag.
+
+### B8 Afrunding til kvarter
+
+Skabelonen accepterer kun minuttal 0, 15, 30 og 45.
+
+- (a) Til nærmeste kvarter
+- (b) Altid ned
+- (c) Altid op
+- (d) Ingen afrunding. Perioder med andre minuttal skal rettes manuelt før eksport
+
+Og hvor: pr. start- og sluttidspunkt eller pr. dag?
+
+**Anbefaling:** (d), indtil reglen er kendt.
+
+### B9 Normtid og lønsatser
+
+Der er ingen standardværdier. Appen beder om din normtid pr. ugedag og gyldighedsdato ved første opstart. Satser i kroner er valgfrie.
+
+**Spørgsmål:** Hvad er din aftalte normtid, og fra hvilken dato skal timebalancen begynde (med startsaldo)?
+
+### B10 Feriesaldo
+
+Kravspecifikationen dækker registrering af ferie og feriefridage, men ikke en saldo.
+
+**Spørgsmål:** Skal appen holde styr på resterende feriedage og feriefridage?
+
+- (a) Nej, kun registrering (som kravspecifikationen)
+- (b) Ja, med ferieår 1.9–31.8 (samtidighedsferie), 2,08 dage optjent pr. måned og et antal feriefridage pr. ferieår, som du angiver. Saldoen kan justeres manuelt
+- (c) Ja, men kun med en manuel startsaldo og fradrag
+
+**Anbefaling:** (b) i fase 2, hvis du ønsker det. Det kræver to nye ark, `Ferieår` og `Feriesaldo`.
+
+---
+
+## Del B – Tekniske beslutninger
+
+| ID | Beslutning | Begrundelse |
+|---|---|---|
+| T1 | Én `index.html` uden byggetrin, framework eller eksterne biblioteker. ZIP, XML, CSV og SHA-256 med browserens egne API'er | Samme model som Kildekartotek. Offline, ingen CDN, fuld kontrol over XLSX på byteniveau. Bibliotekerne i §43 er kun forslag |
+| T2 | Skabelonen indlejres som base64 (ca. 30 kB) og kontrolleres med SHA-256 ved opstart | Altid tilgængelig, også offline. Krav i §20 |
+| T3 | Skabelonens ZIP-dele genbruges byte for byte i komprimeret form. Kun `sheet1.xml` (og ved B3 `workbook.xml`) skrives om | Bevarer alt andet uændret og gør valideringen enkel |
+| T4 | Appen indeholder en præcis genskabelse af skabelonens formler (`simulerSkabelon()`), testet mod LibreOffice | Nødvendig for at opdage formelfejl før eksport og for B3(b) |
+| T5 | Eksportrækker bruger den tillægsberettigede del af perioden (`max(start,18:00)`–`min(slut,06:00)`) | Undgår fejlene ved kl. 18.00 og kl. 07.00 uden at ændre resultatet |
+| T6 | Tid gemmes som lokal dato + `HH:MM` + UTC-offset. Beregning i hele minutter. Skabelonen regner i vægurstid | Tidsskiftenætter kan så både vises korrekt og sammenlignes med skabelonen |
+| T7 | Dropbox-integration (App folder, PKCE) er med i 1.0, men i fase 5 | Safari, Firefox og iPhone understøtter ikke File System Access API. Uden Dropbox kan appen ikke bruges på mobil (§47) |
+| T8 | IndexedDB bruges som cache og til ikke-gemte ændringer (§37). Excel-filen er autoritativ | Krav i kravspecifikationen. Personlige arbejdstidsdata er mindre følsomme end kildedata i Kildekartotek |
+| T9 | Store bededag er officiel helligdag til og med 2023 og en særlig dag fra 2024 | Store bededag blev afskaffet som helligdag ved lov i 2023 med virkning fra 2024 |
+| T10 | Udviklingen sker på branches. Fase 0 ligger på `fase-0` | Repoet var tomt. Du kan gøre `fase-0` til `main`, når fasen er godkendt |
+| T11 | `tools/genberegn.py` (Python + LibreOffice headless) bruges til at efterregne lønbilag i testene. Det er ikke en del af appen | Kravet om at sammenligne med skabelonens faktiske resultater (§38) |
+
+---
+
+## Del C – Konflikter i kravspecifikationen
+
+| Konflikt | Løsning |
+|---|---|
+| §6 medarbejdernummer som tekst ↔ B2 heltal 100–9999 | B4 |
+| §21 skriv kun i godkendte felter ↔ §38 korrekt genberegning | B3, forelægges før implementering |
+| §14 arbejde på helligdage ↔ skabelonen har intet helligdagsafsnit | B5. Helligdage vises som statistisk kategori og skrives under den lønart, du vælger |
+| §33 Dropbox API er valgfri ↔ §47 appen skal virke på mobil | T7 |
+| §17 alle minuttal ↔ skabelonen kun kvarterer | B8 |
+| §19 flere konstitutionsperioder ↔ ét datofelt pr. type | B7 |
+| §43 foreslåede biblioteker ↔ ingen CDN'er og enkel drift | T1 |
+
+---
+
+## Del D – Risici
+
+| Risiko | Konsekvens | Tiltag |
+|---|---|---|
+| Fejl i skabelonens formler (kl. 18.00, kl. 07.00, start efter midnat) | Forkert løn | T4, T5 og blokering af rækker, der ikke kan repræsenteres |
+| Cachede nuller i aflæsningsområdet | Lønbogholderiet aflæser 0 | B3 |
+| Lønbogholderiet udsender ny skabelonversion | Eksport stopper | Installation og godkendelse af ny version under Indstillinger (§39) |
+| Samtidig redigering på to computere via Dropbox | Datatab | Konfliktkontrol med `rev`, kontrolsum og rækkeversioner |
+| Browserdata slettes | Ikke-gemte ændringer tabes | Advarsel, hurtig autosave og backup |
+| Usikre overenskomstregler | Forkert løn | Alle regler kræver godkendelse og er versionerede |
+
+---
+
+## Del E – Antagelser
+
+- Én bruger og én medarbejderprofil.
+- Lønbilaget sendes som vedhæftet Excel-fil til `loenbilag@sn.dk` (tekst i B8).
+- Kravspecifikationens beregningseksempel (kl. 12–21.30 = 1 + 1 + 1,5) stemmer med skabelonen og bruges som referencetest.
+- Hverdagsintervallerne 18–19, 19–20 og 20–06 i skabelonen er de gældende. De kan dog konfigureres og versioneres.

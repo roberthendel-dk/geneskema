@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup 2 – Hurtig registrering</title><link rel="stylesheet" href="mockup.css">
+<style>
+.panel{position:fixed;right:0;top:0;bottom:0;width:420px;background:#fff;box-shadow:-8px 0 30px rgba(16,24,40,.12);padding:20px 22px;display:flex;flex-direction:column;gap:14px;overflow:auto}
+.panel h2{margin:0;font-size:17px}
+.dim{position:fixed;inset:0;background:rgba(15,30,54,.25)}
+.tider{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.resultat{background:var(--bg);border-radius:8px;padding:12px;display:grid;gap:4px;font-size:13px}
+.resultat b{font-size:15px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chips span{font-size:12px;padding:3px 9px;border-radius:99px;background:#eef0f3;cursor:pointer}
+</style></head>
+<body data-aktiv="Arbejdstid"><div class="app"><nav class="menu"></nav><main>
+<header class="top"><h1>Arbejdstid</h1><div class="filstatus"><span class="prik"></span><span>Alle ændringer gemt 21.54</span></div></header>
+<div class="indhold"><div class="kort" style="height:420px"></div></div>
+</main></div>
+<div class="dim"></div>
+<aside class="panel">
+ <h2>Registrér arbejdstid</h2>
+ <div class="felt"><label>Dato</label><input value="mandag 14.12.2026"></div>
+ <div class="tider">
+  <div class="felt"><label>Start</label><input value="12.00"></div>
+  <div class="felt"><label>Slut</label><input value="21.30"></div>
+  <div class="felt"><label>Ubetalt pause</label><input value="30 min"></div>
+ </div>
+ <div class="felt"><label>Anledning</label><input value="Byrådsmøde">
+  <div class="chips"><span>Byrådsmøde</span><span>Udvalgsmøde</span><span>Aftenarbejde</span><span>Reportage</span><span>Weekendvagt</span></div></div>
+
+ <div class="resultat">
+  <div>Effektiv arbejdstid <b>9 t 0 min</b> · normtid 7 t 24 min · <span style="color:var(--ok)">+1 t 36 min</span></div>
+  <div>Genetid: 1030 = 1,00 · 1031 = 1,00 · 1032 = 1,50</div>
+  <div class="advarsel a-gul" style="margin-top:6px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><div>Hvornår lå pausen? Hvis den lå efter kl. 18, ændrer den genetillægget. <a href="#">Angiv tidspunkt</a> eller <a href="#">pausen lå før kl. 18</a></div></div>
+ </div>
+
+ <div class="fold">▸ Flere valg: arbejdstype, bemærkning, pauser med tidspunkt, flere perioder, konstitution, særlig dag</div>
+
+ <div class="raekke" style="margin-top:auto">
+  <button class="knap primaer">Gem</button><button class="knap">Gem og registrér næste dag</button><button class="knap" style="margin-left:auto">Annullér</button>
+ </div>
+ <p class="lille daempet" style="margin:0">Standardtider (09.00–17.00, 30 min) udfyldes automatisk og kan ændres under Indstillinger.</p>
+</aside>
+<script src="menu.js"></script></body></html>

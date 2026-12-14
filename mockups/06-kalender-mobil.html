@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup 6 – Kalender på mobil</title><link rel="stylesheet" href="mockup.css">
+<style>
+body{display:flex;justify-content:center;padding:24px 0}
+.telefon{width:390px;height:844px;background:var(--bg);border-radius:44px;box-shadow:0 0 0 10px #111,0 20px 50px rgba(0,0,0,.25);overflow:hidden;display:flex;flex-direction:column;position:relative}
+.status{height:46px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 28px 6px;font-weight:600;font-size:14px}
+.mtop{display:flex;align-items:center;gap:8px;padding:8px 16px}
+.mtop h1{font-size:20px;margin:0}
+.ugedage,.uge{display:grid;grid-template-columns:28px repeat(7,1fr);gap:3px;padding:0 10px}
+.ugedage div{font-size:11px;color:var(--daempet);text-align:center;padding:4px 0}
+.dag{background:#fff;border-radius:8px;min-height:62px;padding:4px;font-size:11px;display:flex;flex-direction:column;gap:2px;position:relative}
+.dag b{font-size:13px;font-weight:600}
+.dag .t{font-variant-numeric:tabular-nums;color:var(--daempet)}
+.dag.udenfor{opacity:.35}
+.dag.idag{outline:2px solid var(--accent)}
+.dag.weekend{background:#f9fafb}
+.dag.ferie{background:#e9f6ee}.dag.helligdag{background:#fdecec}.dag.saerlig{background:#fdf6e3}.dag.syg{background:#f3eefb}
+.prikker{display:flex;gap:3px;margin-top:auto}.prikker i{width:6px;height:6px;border-radius:50%}
+.uge{margin-bottom:3px}.uge .nr{font-size:10.5px;color:var(--daempet);display:flex;align-items:center;justify-content:center}
+.signatur{display:flex;flex-wrap:wrap;gap:8px 12px;padding:10px 16px;font-size:11.5px;color:var(--daempet)}
+.signatur span{display:flex;align-items:center;gap:5px}.signatur i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.ark{position:absolute;left:0;right:0;bottom:78px;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(16,24,40,.15);padding:14px 18px}
+.bundmenu{margin-top:auto;height:78px;background:#fff;border-top:1px solid var(--linje);display:grid;grid-template-columns:repeat(5,1fr);font-size:10.5px;text-align:center;padding-top:8px;color:var(--daempet)}
+.bundmenu .aktiv{color:var(--accent);font-weight:600}
+.bundmenu .plus{width:44px;height:44px;border-radius:50%;background:var(--accent);color:#fff;font-size:26px;line-height:44px;margin:-4px auto 0}
+</style></head>
+<body><div class="telefon">
+ <div class="status"><span>21.54</span><span>●●● ◔</span></div>
+ <div class="mtop"><h1>December 2026</h1><span style="margin-left:auto" class="daempet">‹ ›</span></div>
+ <div class="raekke" style="padding:0 16px 8px;gap:6px"><button class="knap" style="padding:4px 10px;font-size:12px">Uge</button><button class="knap" style="padding:4px 10px;font-size:12px;background:var(--accent-lys);color:var(--accent)">Måned</button><button class="knap" style="padding:4px 10px;font-size:12px">År</button></div>
+ <div class="ugedage"><div></div><div>ma</div><div>ti</div><div>on</div><div>to</div><div>fr</div><div>lø</div><div>sø</div></div>
+ <div id="kal"></div>
+ <div class="signatur">
+  <span><i style="background:#fff;border:1px solid #ccc"></i>Arbejde</span><span><i style="background:#e9f6ee"></i>Ferie</span><span><i style="background:#fdecec"></i>Helligdag</span><span><i style="background:#fdf6e3"></i>Særlig dag</span><span><i style="background:#f3eefb"></i>Sygdom</span>
+  <span><i style="background:var(--accent);border-radius:50%"></i>Genetimer</span><span><i style="background:#9333ea;border-radius:50%"></i>Konstitution</span>
+ </div>
+ <div class="ark">
+  <div class="raekke"><b>Onsdag 9. december</b><span class="maerke m-gul" style="margin-left:auto">Kræver kontrol</span></div>
+  <div class="lille" style="margin:6px 0 10px">12.00–21.30 · Udvalgsmøde · 9 t 00 · genetid 3,50</div>
+  <div class="raekke" style="gap:6px"><button class="knap" style="font-size:12px;padding:6px 10px">Ret</button><button class="knap" style="font-size:12px;padding:6px 10px">+ Arbejde</button><button class="knap" style="font-size:12px;padding:6px 10px">Fravær</button><button class="knap" style="font-size:12px;padding:6px 10px">Konstitution</button><button class="knap" style="font-size:12px;padding:6px 10px">Særlig dag</button></div>
+ </div>
+ <div class="bundmenu"><div class="aktiv">▦<br>Kalender</div><div>◷<br>Arbejdstid</div><div><div class="plus">+</div></div><div>☾<br>Genetillæg</div><div>⋯<br>Mere</div></div>
+</div>
+<script>
+// Fiktive data for december 2026
+const d = {
+ 1:["7:24"],2:["9:00","g"],3:["9:30","g"],4:["7:24"],6:["8:00","g","w"],7:["7:30","g"],8:["7:24"],9:["9:00","g"],
+ 10:["–"],11:["7:15","g"],14:["6:42"],15:[""],16:[""],17:[""],18:[""],
+ 21:["ferie"],22:["ferie"],23:["ferie"],24:["særlig"],25:["helligdag"],26:["helligdag"],28:["ferie"],29:["ferie"],30:["ferie"],31:["særlig"]
+};
+const navne={24:"Juleaften",25:"Juledag",26:"2. juledag",31:"Nytårsaften"};
+const uger=[[49,[30,1,2,3,4,5,6]],[50,[7,8,9,10,11,12,13]],[51,[14,15,16,17,18,19,20]],[52,[21,22,23,24,25,26,27]],[53,[28,29,30,31,1,2,3]]];
+let h="";
+for(const [nr,dage] of uger){
+ h+=`<div class="uge"><div class="nr">${nr}</div>`;
+ dage.forEach((n,i)=>{
+  const ude=(nr===49&&i===0)||(nr===53&&i>3);
+  const x=ude?[]:(d[n]||[]);
+  let k="dag"; if(i>4)k+=" weekend"; if(ude)k+=" udenfor"; if(!ude&&n===14)k+=" idag";
+  if(x[0]==="ferie")k+=" ferie"; if(x[0]==="helligdag")k+=" helligdag"; if(x[0]==="særlig")k+=" saerlig";
+  let t=x[0]&&!["ferie","helligdag","særlig"].includes(x[0])?x[0]:(x[0]==="ferie"?"Ferie":(navne[n]||""));
+  let p="";
+  if(x.includes("g"))p+='<i style="background:var(--accent)"></i>';
+  h+=`<div class="${k}"><b>${n}</b><span class="t">${t}</span><div class="prikker">${p}</div></div>`;
+ });
+ h+="</div>";
+}
+document.getElementById("kal").innerHTML=h;
+</script>
+</body></html>

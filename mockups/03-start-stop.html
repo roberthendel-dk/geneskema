@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup 3 – Start og stop</title><link rel="stylesheet" href="mockup.css">
+<style>
+.ur{font-size:64px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em;margin:6px 0}
+.tidslinje{display:flex;height:14px;border-radius:99px;overflow:hidden;background:#eef0f3;margin:12px 0 6px}
+.tidslinje i{display:block;height:100%}
+</style></head>
+<body data-aktiv="Arbejdstid"><div class="app"><nav class="menu"></nav><main>
+<header class="top"><h1>Igangværende arbejdstid</h1><div class="filstatus"><span class="prik"></span><span>Timeren er gemt i filen 18.02</span></div></header>
+<div class="indhold">
+ <div class="gitter g2">
+  <div class="kort" style="text-align:center;padding:28px">
+   <span class="maerke m-ok">● I gang siden 11.20</span>
+   <div class="ur">6:42</div>
+   <div class="daempet">Heraf pause 0:20 · anledning: <b>Valgdækning</b></div>
+   <div class="tidslinje"><i style="width:34%;background:var(--accent)"></i><i style="width:4%;background:#cbd2dc"></i><i style="width:44%;background:var(--accent)"></i></div>
+   <div class="lille daempet" style="display:flex;justify-content:space-between"><span>11.20</span><span>pause 14.05–14.25</span><span>nu 18.22</span></div>
+   <div class="raekke" style="justify-content:center;margin-top:22px">
+    <button class="knap stor">❚❚ Pause</button>
+    <button class="knap primaer stor">■ Stop og gennemse</button>
+   </div>
+   <p class="lille daempet" style="margin:16px 0 0">Varigheden beregnes ud fra start- og pausetidspunkter. Timeren fortsætter, selv om fanen eller browseren lukkes.</p>
+  </div>
+  <div class="kort">
+   <h2>Gennemse før gem <span class="hoejre">vises efter Stop</span></h2>
+   <div class="gitter g2" style="gap:10px">
+    <div class="felt"><label>Start</label><input value="11.20"></div>
+    <div class="felt"><label>Slut</label><input value="22.00"></div>
+   </div>
+   <div class="felt" style="margin-top:10px"><label>Pauser</label>
+    <table><tr><td>14.05–14.25</td><td>20 min</td><td><select style="width:auto"><option>Ubetalt</option><option>Betalt</option></select></td><td><a href="#">Fjern</a></td></tr></table>
+    <a href="#" class="lille">+ Tilføj pause</a></div>
+   <div class="felt" style="margin-top:10px"><label>Anledning</label><input value="Valgdækning"></div>
+   <div class="felt" style="margin-top:10px"><label>Bemærkning</label><input placeholder="Valgfri"></div>
+   <div class="resultat" style="background:var(--bg);border-radius:8px;padding:12px;margin-top:12px;font-size:13px">
+    Effektiv tid <b>10 t 20 min</b> · Genetid 1030 1,00 · 1031 1,00 · 1032 2,00</div>
+   <div class="raekke" style="margin-top:14px"><button class="knap primaer">Gem registrering</button><button class="knap">Fortsæt timeren</button><button class="knap" style="margin-left:auto;color:var(--roed)">Kassér</button></div>
+  </div>
+ </div>
+</div>
+<div class="mockup-note">Mockup · fiktive data</div>
+</main></div><script src="menu.js"></script></body></html>

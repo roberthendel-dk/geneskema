@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup 5 – Forhåndsvisning af lønbilag</title><link rel="stylesheet" href="mockup.css">
+<style>
+.trin{display:flex;gap:6px;font-size:12.5px;color:var(--daempet);flex-wrap:wrap}.trin span{padding:4px 10px;border-radius:99px;background:#eef0f3}.trin span.aktiv{background:var(--accent);color:#fff}.trin span.ok{background:var(--ok-lys);color:var(--ok)}
+.celle{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:var(--daempet)}
+.kontrol{list-style:none}.kontrol li{margin:4px 0}
+</style></head>
+<body data-aktiv="Indberetning"><div class="app"><nav class="menu"></nav><main>
+<header class="top"><h1>Opret lønbilag</h1><div class="filstatus"><span class="prik"></span><span>Alle ændringer gemt 21.54</span></div></header>
+<div class="indhold">
+ <div class="trin"><span class="ok">1 Periode</span><span class="ok">2 Tillæg</span><span class="aktiv">3 Forhåndsvisning</span><span>4 Eksport</span><span>5 Send og bekræft</span></div>
+
+ <div class="gitter" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">
+  <div class="gitter">
+   <div class="kort"><h2>Medarbejder</h2>
+    <table><tr><td class="celle">B1</td><td>Navn</td><td>Demo Medarbejder</td></tr><tr><td class="celle">B2</td><td>Medarbejdernummer</td><td>1234</td></tr></table></div>
+
+   <div class="kort"><h2>Genetillæg på hverdage <span class="hoejre">4 af 16 pladser</span></h2>
+    <table><thead><tr><th></th><th>Række</th><th>Dato</th><th>Anledning</th><th>Start</th><th>Slut</th><th class="n">1030</th><th class="n">1031</th><th class="n">1032</th></tr></thead><tbody>
+     <tr><td><input type="checkbox" checked style="width:auto"></td><td class="celle">13</td><td>02-12-26</td><td>Byrådsmøde</td><td>18.00</td><td>21.30</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1,50</td></tr>
+     <tr><td><input type="checkbox" checked style="width:auto"></td><td class="celle">15</td><td>03-12-26</td><td>Arrangement</td><td>20.00</td><td>22.00</td><td class="n"></td><td class="n"></td><td class="n">2,00</td></tr>
+     <tr><td><input type="checkbox" checked style="width:auto"></td><td class="celle">17</td><td>07-12-26</td><td>Udvalgsmøde</td><td>18.00</td><td>19.30</td><td class="n">1,00</td><td class="n">0,50</td><td class="n"></td></tr>
+     <tr><td><input type="checkbox" checked style="width:auto"></td><td class="celle">19</td><td>11-12-26</td><td>Valgdækning</td><td>18.00</td><td>21.15</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1,25</td></tr>
+    </tbody></table>
+    <div class="advarsel a-gul" style="margin-top:10px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><div><b>Ikke med:</b> 9.12 Udvalgsmøde (pausens placering mangler) og 6.12 Weekendvagt (weekendregel ikke godkendt). De bliver stående som ikke indberettet.</div></div>
+   </div>
+
+   <div class="kort"><h2>Genetillæg i weekenden <span class="hoejre">0 af 10 pladser</span></h2><p class="daempet" style="margin:0">Ingen godkendte weekendtillæg i perioden.</p></div>
+
+   <div class="kort"><h2>Konstitutionstillæg</h2>
+    <table><thead><tr><th>Lønart</th><th>Periode</th><th>Dato i bilaget</th><th class="n">Antal (godkendt)</th></tr></thead><tbody>
+     <tr><td>1047 · 5 dage</td><td>23.11–27.11.2026 (Redaktør)</td><td><span class="celle">D64</span> 23-11-26</td><td class="n"><span class="celle">G64</span> 5</td></tr>
+    </tbody></table></div>
+  </div>
+
+  <div class="gitter" style="align-content:start">
+   <div class="kort"><h2>Sådan vil skabelonen vise det</h2>
+    <p class="lille daempet" style="margin:-4px 0 10px">Beregnet med skabelonens egne formler (H3:I8, "TIL AFLÆSNING")</p>
+    <table><thead><tr><th>Lønart</th><th class="n">Antal</th><th class="n">Appen</th></tr></thead><tbody>
+     <tr><td>1030</td><td class="n">3,00</td><td class="n">3,00 ✓</td></tr>
+     <tr><td>1031</td><td class="n">2,50</td><td class="n">2,50 ✓</td></tr>
+     <tr><td>1032</td><td class="n">4,75</td><td class="n">4,75 ✓</td></tr>
+     <tr><td>1033</td><td class="n">–</td><td class="n">–</td></tr>
+     <tr><td>1046</td><td class="n">–</td><td class="n">–</td></tr>
+     <tr><td>1047</td><td class="n">5</td><td class="n">5 ✓</td></tr>
+    </tbody></table></div>
+
+   <div class="kort"><h2>Kontrol</h2>
+    <ul class="kontrol lille" style="padding-left:0;margin:0">
+     <li>✓ Skabelon V1.7 (16-03-18), SHA-256 genkendt</li>
+     <li>✓ Kun godkendte celler udfyldes</li>
+     <li>✓ Ingen af tillæggene er indberettet før</li>
+     <li>✓ Alle minuttal er 0, 15, 30 eller 45</li>
+     <li>✓ Medarbejdernummer 100–9999</li>
+     <li>! Fristen for 2.12 er beregnet efter en ikke-bekræftet regel</li>
+    </ul></div>
+
+   <div class="kort">
+    <div class="felt"><label>Filnavn</label><input value="Genetillæg_2026-12_1234.xlsx"></div>
+    <div class="raekke" style="margin-top:12px"><button class="knap primaer">Opret lønbilag</button><button class="knap">Tilbage</button></div>
+    <p class="lille daempet" style="margin:10px 0 0">Gemmes i Indberetninger/2026/, hvis appen har adgang til mappen, ellers som download. Status bliver "Eksporteret". Først når du bekræfter, at bilaget er sendt, bliver den "Indberettet".</p>
+   </div>
+  </div>
+ </div>
+</div>
+<div class="mockup-note">Mockup · fiktive data</div>
+</main></div><script src="menu.js"></script></body></html>

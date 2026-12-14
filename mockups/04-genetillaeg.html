@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup 4 – Genetillæg</title><link rel="stylesheet" href="mockup.css">
+<style>.filtre .knap{padding:5px 10px;font-size:12.5px}.filtre .knap.valgt{background:var(--accent-lys);border-color:#bcd0fb;color:var(--accent)}</style></head>
+<body data-aktiv="Genetillæg"><div class="app"><nav class="menu"></nav><main>
+<header class="top"><h1>Genetillæg</h1><span class="daempet">December 2026</span><div class="filstatus"><span class="prik"></span><span>Alle ændringer gemt 21.54</span></div></header>
+<div class="indhold">
+ <div class="gitter g4">
+  <div class="kort"><div class="etiket">1030 · hverdage 18–19</div><div class="tal">4,00</div></div>
+  <div class="kort"><div class="etiket">1031 · hverdage 19–20</div><div class="tal">3,50</div></div>
+  <div class="kort"><div class="etiket">1032 · hverdage 20–06</div><div class="tal">6,25</div></div>
+  <div class="kort"><div class="etiket">1033 · weekend</div><div class="tal">8,00</div><div class="lille daempet">heraf helligdage 0,00</div></div>
+ </div>
+
+ <div class="kort">
+  <div class="raekke filtre" style="margin-bottom:12px">
+   <button class="knap valgt">Alle 6</button><button class="knap">Ikke indberettet 6</button><button class="knap">Kræver kontrol 2</button><button class="knap">Klar 4</button><button class="knap">Eksporteret 0</button><button class="knap">Indberettet 0</button><button class="knap">Afregnet 0</button>
+  </div>
+  <table>
+   <thead><tr><th>Dato</th><th>Dagstype</th><th>Anledning</th><th>Arbejdsperiode</th><th>Genetidsperiode</th><th class="n">1030</th><th class="n">1031</th><th class="n">1032</th><th class="n">1033</th><th>Frist</th><th>Status</th></tr></thead>
+   <tbody>
+    <tr><td>on 2.12</td><td>Hverdag</td><td>Byrådsmøde</td><td>12.00–21.30</td><td>18.00–21.30</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1,50</td><td class="n"></td><td><span class="maerke m-ok">2.3.2027</span></td><td><span class="maerke m-blaa">Klar</span></td></tr>
+    <tr><td>to 3.12</td><td>Hverdag</td><td>Arrangement</td><td>20.00–22.00</td><td>20.00–22.00</td><td class="n"></td><td class="n"></td><td class="n">2,00</td><td class="n"></td><td><span class="maerke m-ok">3.3.2027</span></td><td><span class="maerke m-blaa">Klar</span></td></tr>
+    <tr><td>sø 6.12</td><td>Weekend</td><td>Weekendvagt</td><td>10.00–18.00</td><td>10.00–18.00</td><td class="n"></td><td class="n"></td><td class="n"></td><td class="n">8,00</td><td><span class="maerke m-ok">6.3.2027</span></td><td><span class="maerke m-gul">Kræver kontrol</span><div class="lille daempet">Weekendregel ikke godkendt (B1)</div></td></tr>
+    <tr><td>ma 7.12</td><td>Hverdag</td><td>Udvalgsmøde</td><td>17.00–19.30</td><td>18.00–19.30</td><td class="n">1,00</td><td class="n">0,50</td><td class="n"></td><td class="n"></td><td><span class="maerke m-ok">7.3.2027</span></td><td><span class="maerke m-blaa">Klar</span></td></tr>
+    <tr><td>on 9.12</td><td>Hverdag</td><td>Udvalgsmøde</td><td>12.00–21.30</td><td>18.00–21.30</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1,50</td><td class="n"></td><td><span class="maerke m-ok">9.3.2027</span></td><td><span class="maerke m-gul">Kræver kontrol</span><div class="lille daempet">30 min pause uden tidspunkt</div></td></tr>
+    <tr><td>fr 11.12</td><td>Hverdag</td><td>Valgdækning</td><td>14.00–21.15</td><td>18.00–21.15</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1,25</td><td class="n"></td><td><span class="maerke m-ok">11.3.2027</span></td><td><span class="maerke m-blaa">Klar</span></td></tr>
+   </tbody>
+   <tfoot><tr><td colspan="5">I alt (6 perioder)</td><td class="n">4,00</td><td class="n">3,50</td><td class="n">6,25</td><td class="n">8,00</td><td colspan="2"></td></tr></tfoot>
+  </table>
+  <p class="lille daempet" style="margin:12px 0 0">Genetidsperioden er den del af arbejdsperioden, der skrives i lønbilaget. Den oprindelige registrering ændres ikke. Frister er beregnet som 3 måneder fra arbejdsdagen, indtil fristreglen er bekræftet (B6).</p>
+ </div>
+
+ <div class="kort"><h2>Korrektion · ma 7.12 Udvalgsmøde</h2>
+  <div class="gitter g4" style="gap:12px">
+   <div class="felt"><label>Beregnet</label><input value="1030: 1,00 · 1031: 0,50" disabled></div>
+   <div class="felt"><label>Godkendt 1031</label><input value="0,50"></div>
+   <div class="felt"><label>Ikke tillægsberettiget</label><select><option>Nej</option><option>Ja, fravælg perioden</option></select></div>
+   <div class="felt"><label>Korrektionsbemærkning</label><input placeholder="Påkrævet ved ændring"></div>
+  </div>
+  <p class="lille daempet" style="margin:10px 0 0">Både den beregnede og den korrigerede værdi gemmes og fremgår af historikken.</p>
+ </div>
+</div>
+<div class="mockup-note">Mockup · fiktive data</div>
+</main></div><script src="menu.js"></script></body></html>
