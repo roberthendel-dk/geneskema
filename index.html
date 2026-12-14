@@ -233,7 +233,7 @@ tr.idag-raekke td{background:var(--accent-lys)}
    GRUNDLAG
    ================================================================ */
 const GS = window.GS = {};
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 const SKEMA_VERSION = 3;
 const TESTTILSTAND = /[?&]test\b/.test(location.search);
 GS.APP_VERSION = APP_VERSION; GS.SKEMA_VERSION = SKEMA_VERSION;
@@ -4812,11 +4812,14 @@ const DROPBOX = GS.DROPBOX = (() => {
     return await medFrist(IDB.hent('dropbox').catch(() => null), 2500, null);
   }
   /** fetch med tidsfrist, så et svar, der aldrig kommer, bliver til en synlig fejl */
-  async function hentMedFrist(url, init, ms = 25000) {
-    const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms);
+  let trinFn = null; const trin = t => { console.info('[Dropbox]', t); try { trinFn?.(t); } catch (e) { } };
+  /** fetch med tidsfrist (også mens svaret læses), så et svar, der aldrig kommer, bliver til en synlig fejl */
+  async function hentMedFrist(url, init, ms) {
+    ms = ms || (url.startsWith(INDHOLD) ? 90000 : 20000);
+    const ac = new AbortController(); setTimeout(() => ac.abort(), ms);
+    trin('Kontakter ' + url.replace(/^https:\/\/([^/]+).*?(\/[^/]*\/[^/]*)?$/, '$1$2'));
     try { return await hent(url, { ...init, signal: ac.signal }); }
-    catch (e) { if (e.name === 'AbortError') throw Object.assign(new Error('Dropbox svarede ikke inden for ' + Math.round(ms / 1000) + ' sekunder. Tjek internetforbindelsen, og prøv igen.'), { kode: 'netværk' }); throw e; }
-    finally { clearTimeout(t); }
+    catch (e) { if (e.name === 'AbortError') throw Object.assign(new Error('Dropbox svarede ikke inden for ' + Math.round(ms / 1000) + ' sekunder. Tjek internetforbindelsen, og prøv igen.'), { kode: 'netværk' }); throw Object.assign(new Error('Forbindelsen til Dropbox fejlede: ' + (e.message || e)), { kode: 'netværk' }); }
   }
   async function gemToken(refresh_token, husk) {
     if (husk) { await IDB.sæt('dropbox', { refresh_token }); SSs('gs_dbx', null); }
@@ -4853,6 +4856,7 @@ const DROPBOX = GS.DROPBOX = (() => {
   }
   async function token() {
     if (adgang && adgang.udløb > Date.now()) return adgang.token;
+    trin('Fornyer adgang til Dropbox');
     const t = await gemtToken();
     if (!t?.refresh_token) throw Object.assign(new Error('Du er ikke logget ind på Dropbox.'), { kode: 'adgang' });
     await tokenKald({ grant_type: 'refresh_token', refresh_token: t.refresh_token });
@@ -4873,7 +4877,9 @@ const DROPBOX = GS.DROPBOX = (() => {
   }
   async function rpc(ep, args) {
     const r = await kald(`${API}/2/${ep}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: args == null ? 'null' : JSON.stringify(args) });
-    const t = await r.text(); return t ? JSON.parse(t) : null;
+    let t; try { t = await r.text(); } catch (e) { throw Object.assign(new Error(e.name === 'AbortError' ? 'Dropbox nåede ikke at sende svaret færdigt. Prøv igen.' : 'Svaret fra Dropbox kunne ikke læses: ' + e.message), { kode: 'netværk' }); }
+    trin('Svar modtaget fra ' + ep);
+    return t ? JSON.parse(t) : null;
   }
   async function hentFil(sti) {
     const r = await kald(`${INDHOLD}/2/files/download`, { method: 'POST', headers: { 'Dropbox-API-Arg': argHoved({ path: sti }) } });
@@ -4895,7 +4901,7 @@ const DROPBOX = GS.DROPBOX = (() => {
     adgang = null; SSs('gs_dbx', null); await IDB.slet('dropbox').catch(() => { }); LSs('gs_dbx_sidste', null);
   }
   const erKonfliktkopi = navn => /conflicted copy|konfliktkopi|konflikterende kopi|\(.*kopi.*\)/i.test(navn);
-  return { appKey, sætAppKey, loggetInd, login, vedRetur, token, rpc, hentFil, op, liste, logUd, erKonfliktkopi, argHoved,
+  return { trin: f => { trinFn = f; }, appKey, sætAppKey, loggetInd, login, vedRetur, token, rpc, hentFil, op, liste, logUd, erKonfliktkopi, argHoved,
     sidste: () => LS('gs_dbx_sidste'), sætSidste: s => LSs('gs_dbx_sidste', s),
     _test: { sætHent: f => { hent = f; }, sætAdgang: a => { adgang = a; } } };
 })();
@@ -5010,10 +5016,14 @@ HANDLINGER['dbx-aabn'] = async el => {
 HANDLINGER['dbx-seneste'] = async () => { try { await DBXFIL.åbn(DROPBOX.sidste()); } catch (e) { UI.besked('Filen kunne ikke åbnes fra Dropbox: ' + e.message, 'fejl'); } };
 async function dbxVælgFil() {
   let filer;
-  const vent = UI.dialog('<h2>Dropbox</h2><p style="margin:0">Henter filer fra Dropbox …</p>', { lukbar: false });
+  let afbrudt = false; const t0 = Date.now();
+  const vent = UI.dialog('<h2>Dropbox</h2><p style="margin:0">Henter filer fra Dropbox …</p><p class="lille daempet mono" style="margin:0" id="dbx-trin"></p><div class="fod"><button class="knap" data-v="nej">Annullér</button></div>', { lukbar: false });
+  vent.el.querySelector('[data-v=nej]').onclick = () => { afbrudt = true; vent.luk(); };
+  DROPBOX.trin(t => { const e = vent.el.querySelector('#dbx-trin'); if (e) e.textContent = `${((Date.now() - t0) / 1000).toFixed(1)} s · ${t}`; });
+  const ur = setInterval(() => { const e = vent.el.querySelector('#dbx-trin'); if (e && e.textContent) e.textContent = e.textContent.replace(/^[\d.]+ s/, ((Date.now() - t0) / 1000).toFixed(1) + ' s'); }, 500);
   try { filer = (await DROPBOX.liste('', true)).filter(f => f['.tag'] === 'file' && /\.xlsx$/i.test(f.name) && !/^\/(indberetninger|backup|skabeloner)\//i.test(f.path_lower)); }
   catch (e) {
-    vent.luk();
+    clearInterval(ur); DROPBOX.trin(null); vent.luk(); if (afbrudt) return;
     const { el: f, luk: fl } = UI.dialog(`<h2>Dropbox svarer ikke som forventet</h2>
       <p style="margin:0">${U.esc(e.message)}</p>
       <p class="lille daempet" style="margin:0">Det skyldes oftest, at Dropbox-appen mangler tilladelserne <b>files.metadata.read</b>, <b>files.content.read</b> og <b>files.content.write</b> (Permissions → Submit), eller at login er udløbet. Har du ændret tilladelserne, skal du logge ind igen.</p>
@@ -5023,7 +5033,7 @@ async function dbxVælgFil() {
     f.querySelector('[data-v=glem]').onclick = async () => { fl(); await DROPBOX.logUd(); const s = await dbxAppKeyDialog(); if (s) await dbxLogin(s.husk); };
     return;
   }
-  vent.luk();
+  clearInterval(ur); DROPBOX.trin(null); vent.luk(); if (afbrudt) return;
   const { el, luk } = UI.dialog(`<h2>Vælg arbejdstidsfil på Dropbox</h2>
     ${filer.length ? `<div class="gitter" style="gap:6px">${filer.map(f => `<button class="knap" style="justify-content:space-between" data-sti="${U.esc(f.path_display)}"><span>${U.esc(f.path_display)}</span><span class="lille daempet">${DROPBOX.erKonfliktkopi(f.name) ? '<span class="maerke m-gul">konfliktkopi</span> ' : ''}${U.esc(U.fmtTidspunkt(f.server_modified))}</span></button>`).join('')}</div>` : '<p class="daempet" style="margin:0">Der er ingen Excel-filer i appens mappe på Dropbox endnu.</p>'}
     <h3 style="margin:6px 0 0">Opret ny arbejdstidsfil på Dropbox</h3>
