@@ -161,6 +161,13 @@ Kravspecifikationen dækker registrering af ferie og feriefridage, men ikke en s
 | T30 | En korrektion gemmer godkendt værdi, lønart, anledning og bemærkning ved siden af den beregnede værdi. Arbejdstidsregistreringen ændres ikke | §18 |
 | T31 | Konstitution: Appen foreslår perioder fra dage markeret med konstitution (pr. kalenderuge eller sammenhængende) og lønart ud fra antal dage (3–4 → 1046, 5 eller flere → 1047, under 3 → ingen). Antallet skal altid godkendes manuelt | §19, B7 |
 | T32 | Skemaversion 3 tilføjer kolonnen `manuel_markering` i `Genetillæg` (manuelt tilføjede tillæg) | §18 |
+| T33 | Skabelonen er indlejret i `index.html` som base64 og kontrolleres med SHA-256 ved hver eksport. En ny skabelonversion kræver en ny appversion | §20, §21 |
+| T34 | Lønbilagsrækker bygges af sammenhængende genetidsperioder (hverdag og weekend hver for sig). En pause deler perioden. Hver række kontrolleres ved at regne skabelonens formler efter i appen og sammenligne med beregningsmotoren. Afvigelse blokerer rækken | §22, §46 |
+| T35 | B3 vælges ved første eksport og gemmes i indstillingen `lønbilag_genberegning`. Filkontrollen tillader præcis de ændringer, valget giver (fullCalcOnLoad og/eller cachede formelresultater), og intet andet | §21, B3 |
+| T36 | Korrigerede tillæg med andet antal end beregnet, ændret lønart, manuelle tillæg og helligdagstillæg ('H') blokeres i lønbilaget, fordi skabelonen regner ud fra tidspunkter. Fravalgte tillæg (godkendt 0) udelades | §18, §22 |
+| T37 | Et lønbilag kan rumme 16 hverdagsrækker, 10 weekendrækker og én periode pr. konstitutionslønart. Ellers deles det i flere filer med `_01`, `_02` | §22 |
+| T38 | `Indberetningsdetaljer` gemmer hver skrevet celle, aflæsningen og koblingen til tillæggene. Det er grundlaget for genskabelse, når den oprindelige fil ikke findes | §23 |
+| T39 | Annullering af en eksport, der ikke er sendt, sætter tillæggene tilbage til "klar". Status "indberettet" sættes kun, når brugeren bekræfter, at bilaget er sendt | §24 |
 | T11 | `tools/genberegn.py` (Python + LibreOffice headless) bruges til at efterregne lønbilag i testene. Det er ikke en del af appen | Kravet om at sammenligne med skabelonens faktiske resultater (§38) |
 
 ---

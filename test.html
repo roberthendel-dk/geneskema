@@ -676,6 +676,134 @@ function definer(W) {
     ens(KONST.foreslåLønart(2), null);
     await ventGemt();
   });
+
+  /* ---------------- FASE 4 ---------------- */
+  const { SKABELON, LØNBILAG } = W.GS;
+  const profil = (nr = '1234', navn = 'Test Testesen') => DATA.ret('Medarbejder', DATA.medarbejder().id, { medarbejdernummer: nr, navn });
+  const stilleDownload = () => { const o = W.GS.HENT.download; const filer = []; W.GS.HENT.download = (b, n) => filer.push({ b, n }); return { filer, slut: () => { W.GS.HENT.download = o; } }; };
+
+  g('Lønbilag: skabelonen');
+  t('Den indlejrede skabelon har den kendte kontrolsum', async () => { const k = await SKABELON.kontrollér(); sand(k.ok, k.hash); });
+  t('Simulering af skabelonens formler (fra LibreOffice-genberegning)', () => {
+    const h = (a, b, c, d) => { const x = SKABELON.hverdag(a, b, c, d); return [x.G, x.H, x.I]; };
+    ens(h(12, 0, 21, 30), [1, 1, 1.5]); ens(h(17, 0, 19, 0), [1, 0, 0]); ens(h(18, 30, 21, 15), [0.5, 1, 1.25]); ens(h(22, 0, 6, 0), [0, 0, 8]);
+    ens(h(9, 0, 18, 0)[0], 18, 'kendt formelfejl: slut præcis 18.00'); sand(h(22, 0, 7, 0)[2] < 0, 'kendt formelfejl: slut efter 06.59');
+    ens(SKABELON.weekend(10, 0, 14, 30).G, 4.5); ens(SKABELON.weekend(0, 0, 0, 0).G, 0);
+  });
+  t('Udfyldning og kontrol for alle fire genberegningsvalg', async () => {
+    const c = { B1: 'Test', B2: 1234, A13: 46370, B13: 'Byrådsmøde', C13: 12, D13: 0, E13: 21, F13: 30, A50: 46368, C50: 10, D50: 0, E50: 14, F50: 30, D63: 46370, G63: 3 };
+    for (const b3 of ['a', 'b', 'c', 'd']) {
+      const by = await SKABELON.udfyld(c, b3); const v = await SKABELON.valider(by, c, b3); sand(v.ok, b3 + ': ' + v.fejl.join(' '));
+      const ark = await W.GS.ZIP.læs(by); const wb = new TextDecoder().decode(ark['xl/workbook.xml']);
+      ens(wb.includes('fullCalcOnLoad="1"'), b3 === 'a' || b3 === 'c', b3 + ' fullCalcOnLoad');
+    }
+    const s = SKABELON.simulér(c).aflæsning; ens(s.map(a => [a.loenart, a.antal]), [['1030', 1], ['1031', 1], ['1032', 1.5], ['1033', 4.5], ['1046', 3], ['1047', 0]]);
+  });
+  t('Kontrollen afviser ændringer uden for de godkendte felter', async () => {
+    const c = { B1: 'Test', B2: 1234 };
+    const by = await SKABELON.udfyld(c, 'c');
+    const ark = await W.GS.ZIP.læs(by);
+    let xml = new TextDecoder().decode(ark['xl/worksheets/sheet1.xml']);
+    xml = xml.replace(/<c r="H3"([^>]*)><f>([^<]*)<\/f>/, '<c r="H3"$1><f>1+1</f>');
+    const ny = await W.GS.ZIP.skriv(Object.entries(ark).map(([navn, data]) => ({ navn, data: navn === 'xl/worksheets/sheet1.xml' ? xml : data })));
+    const v = await SKABELON.valider(ny, c, 'c'); sand(!v.ok, 'ændret formel opdages');
+    const v2 = await SKABELON.valider(by, { ...c, B1: 'Anden' }, 'c'); sand(!v2.ok, 'forkert værdi opdages');
+  });
+
+  g('Lønbilag: udvælgelse og rækker');
+  const medTillæg = async (liste, nr = '1234') => { await medRegler(); profil(nr); const ids = liste.map(([d, s, e, x]) => DATA.opret('Arbejdstid', arb(d, s, e, { anledning: 'Møde', ...(x || {}) })).id); GENE.synk(); return ids; };
+  t('12.00–21.30 giver én række med 1 + 1 + 1,5 time', async () => {
+    await medTillæg([['2026-12-14', '12:00', '21:30']]);
+    const r = LØNBILAG.byg();
+    ens(r.global, []); ens(r.bilag.length, 1); ens(r.bilag[0].hverdag.length, 1);
+    const s = r.bilag[0].hverdag[0]; ens([s.start, s.slut, s.celler], ['18:00', '21:30', { C: 18, D: 0, E: 21, F: 30 }]);
+    ens(r.bilag[0].aflæsning.slice(0, 3).map(a => a.antal), [1, 1, 1.5]);
+    ens(r.bilag[0].celler.A13, 46370); ens(r.bilag[0].celler.B13, 'Møde');
+  });
+  t('Fredag over midnat deles i hverdags- og weekendafsnit', async () => {
+    await medTillæg([['2026-12-18', '22:00', '02:00']]);
+    const r = LØNBILAG.byg(); const b = r.bilag[0];
+    ens([b.hverdag.length, b.weekend.length], [1, 1]);
+    ens([b.hverdag[0].start, b.hverdag[0].slut, b.weekend[0].dato, b.weekend[0].start, b.weekend[0].slut], ['22:00', '00:00', '2026-12-19', '00:00', '02:00']);
+    ens(b.aflæsning.map(a => a.antal).slice(0, 4), [0, 0, 2, 2]);
+  });
+  t('En placeret pause deler perioden i to rækker', async () => {
+    const [id] = await medTillæg([['2026-12-14', '17:00', '22:00']]);
+    DATA.opret('Pauser', { arbejde_id: id, start_dato: '2026-12-14', start_tid: '19:00', slut_tid: '19:30', betalt: false }); GENE.synk();
+    const s = LØNBILAG.byg().bilag[0].hverdag; ens(s.map(x => [x.start, x.slut]), [['18:00', '19:00'], ['19:30', '22:00']]);
+  });
+  t('Minuttal uden for kvarterer blokeres uden afrunding og afrundes med regel', async () => {
+    await medTillæg([['2026-12-14', '17:00', '20:10']]);
+    let r = LØNBILAG.byg(); ens(r.bilag.length, 0); sand(r.spans[0].fejl[0].includes('15, 30 og 45'), r.spans[0].fejl.join());
+    REGLER.gem(STD({ afrunding: { metode: 'naermeste' } }), '2000-01-01'); GENE.synk();
+    r = LØNBILAG.byg(); ens(r.bilag[0].hverdag[0].slut, '20:15');
+  });
+  t('Morgenvagt, der rammer skabelonens formelfejl, blokeres', async () => {
+    await medTillæg([['2026-12-15', '04:00', '08:00']]);
+    const r = LØNBILAG.byg(); ens(r.bilag.length, 0); sand(r.spans[0].fejl[0].includes('kan ikke overføres korrekt'), r.spans[0].fejl.join());
+  });
+  t('17 hverdagsrækker giver to lønbilag', async () => {
+    const d = Array.from({ length: 17 }, (_, i) => U.datoPlus('2026-11-02', i + Math.floor(i / 5) * 2));
+    await medTillæg(d.map(x => [x, '17:00', '19:00']));
+    const r = LØNBILAG.byg(); ens(r.bilag.map(b => b.hverdag.length), [16, 1]);
+    ens(LØNBILAG.filnavn('2026-11-01', '2026-11-30', '1234', 2, 2), 'Genetillæg_2026-11_1234_02.xlsx');
+  });
+  t('Korrigerede, fravalgte og manuelle tillæg', async () => {
+    const [a, b] = await medTillæg([['2026-12-14', '17:00', '20:00'], ['2026-12-15', '17:00', '20:00']]);
+    const ga = DATA.aktive('Genetillæg').filter(x => x.arbejde_id === a);
+    DATA.ret('Genetillæg', ga.find(x => x.loenart === '1031').id, { godkendt_min: 0, korrigeret: true });
+    const gb2 = DATA.aktive('Genetillæg').find(x => x.arbejde_id === b && x.loenart === '1030');
+    DATA.ret('Genetillæg', gb2.id, { godkendt_min: 45, korrigeret: true });
+    const r = LØNBILAG.byg();
+    ens(r.bilag[0].hverdag.map(s => [s.dato, s.start, s.slut]), [['2026-12-14', '18:00', '19:00']], 'fravalgt 1031 udelades');
+    sand(r.blokeret.some(x => x.tekst.includes('Korrigeret')), 'ændret antal blokeres');
+  });
+  t('Konstitution kommer med i D63/G63', async () => {
+    await medTillæg([]);
+    DATA.opret('Konstitution', { start_dato: '2026-12-07', slut_dato: '2026-12-09', dage: '2026-12-07,2026-12-08,2026-12-09', antal_dage: 3, loenart: '1046', antal_enheder: 3, godkendt: TID.nuISO(), status: 'klar' });
+    const r = LØNBILAG.byg(); ens([r.bilag[0].celler.D63, r.bilag[0].celler.G63], [W.GS.XLSX.datoTilSerie('2026-12-07'), 3]);
+  });
+  t('Navn og medarbejdernummer kontrolleres', async () => {
+    await medTillæg([['2026-12-14', '17:00', '19:00']], '0123');
+    sand(LØNBILAG.byg().global.some(x => x.includes('0123')));
+    profil('1234', ''); sand(LØNBILAG.byg().global.some(x => x.includes('navn')));
+    profil('1234'); ens(LØNBILAG.byg().global, []);
+  });
+
+  g('Lønbilag: eksport og historik');
+  t('Eksport opretter indberetning, detaljer og låser tillæggene', async () => {
+    await medTillæg([['2026-12-14', '12:00', '21:30'], ['2026-12-19', '10:00', '14:30']]);
+    const d = stilleDownload();
+    try {
+      const res = await LØNBILAG.eksportér(LØNBILAG.byg({ fra: '2026-12-01', til: '2026-12-31' }), { b3: 'c' });
+      ens(d.filer.map(f => f.n), ['Genetillæg_2026-12_1234.xlsx']);
+      const rec = DATA.aktive('Indberetninger'); ens(rec.length, 1); ens([rec[0].status, rec[0].skabelon_hash], ['eksporteret', SKABELON.HASH]);
+      sand(DATA.aktive('Genetillæg').every(x => x.status === 'eksporteret' && x.eksport_id === rec[0].id));
+      sand(DATA.tabeller.Indberetningsdetaljer.some(x => x.eksport_id === rec[0].id && x.celle === 'C13'));
+      ens(LØNBILAG.byg().bilag.length, 0, 'eksporterede tillæg kommer ikke med igen');
+      const gs = await LØNBILAG.genskab(rec[0].id);
+      ens(gs.navn, 'Genetillæg_2026-12_1234_genskabt.xlsx');
+      const v = await SKABELON.valider(gs.bytes, res.filer[0].bilag.celler, 'c'); sand(v.ok, v.fejl.join(' '));
+      { let bin = ''; const by = res.filer[0].bytes; for (let i = 0; i < by.length; i += 8192) bin += String.fromCharCode(...by.subarray(i, i + 8192)); window.TESTBILAG = btoa(bin); }
+      window.TESTAFLÆSNING = res.filer[0].bilag.aflæsning;
+      sand(LØNBILAG.mailto(res.poster).startsWith('mailto:loenbilag%40sn.dk?subject=Genetill%C3%A6g%20for%20december%202026'));
+    } finally { d.slut(); }
+  });
+  t('Status: sendt, afregnet og annulleret', async () => {
+    await medTillæg([['2026-12-14', '17:00', '19:00']]);
+    const d = stilleDownload();
+    try {
+      let res = await LØNBILAG.eksportér(LØNBILAG.byg(), { b3: 'd' });
+      LØNBILAG.sætStatus(res.poster[0].id, 'annulleret');
+      ens(DATA.aktive('Genetillæg').map(x => [x.status, x.eksport_id]), [['klar', null]]);
+      res = await LØNBILAG.eksportér(LØNBILAG.byg(), { b3: 'd' });
+      LØNBILAG.sætStatus(res.poster[0].id, 'indberettet'); ens(DATA.aktive('Genetillæg')[0].status, 'indberettet');
+      sand(DATA.find('Indberetninger', res.poster[0].id).indberettet);
+      LØNBILAG.sætStatus(res.poster[0].id, 'afregnet'); ens(DATA.aktive('Genetillæg')[0].status, 'afregnet');
+      const r = LØNBILAG.byg({ medIndberettede: true }); sand(r.spans[0].advarsler.some(a => a.includes('dobbelt')));
+    } finally { d.slut(); }
+    await ventGemt();
+  });
 }
 
 async function kør() {

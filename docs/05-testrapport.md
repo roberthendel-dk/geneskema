@@ -89,6 +89,32 @@ Kørt i Chrome (headless) mod `index.html`: **46 bestået, 0 ikke bestået.**
 | Safari og Firefox (upload/download) | Kun Chrome er tilgængelig i testmiljøet |
 | Telefoner (M8) | Kun mobilvisning i Chrome er afprøvet |
 
+## Fase 4 – lønbilag
+
+114 automatiske tests er bestået (15 nye).
+
+| Test | Resultat |
+|---|---|
+| Den indlejrede skabelon har den kendte kontrolsum | Bestået |
+| Appens genberegning af skabelonens formler svarer til LibreOffice, også for de kendte formelfejl | Bestået |
+| Udfyldning og filkontrol for alle fire B3-valg (A, B, C, D) | Bestået |
+| Filkontrollen opdager en ændret formel og en forkert værdi | Bestået |
+| 12.00–21.30 giver én række med 1 + 1 + 1,5 time | Bestået |
+| Fredag 22.00–02.00 deles i hverdags- og weekendafsnit | Bestået |
+| En placeret pause deler rækken i to | Bestået |
+| Minuttal uden for kvarterer blokeres uden afrunding og afrundes med regel | Bestået |
+| Morgenvagt 04.00–08.00 (skabelonens formelfejl) blokeres | Bestået |
+| 17 hverdagsrækker giver to lønbilag | Bestået |
+| Fravalgte tillæg udelades, korrigerede blokeres | Bestået |
+| Konstitution skrives i D63/G63 | Bestået |
+| Manglende navn og medarbejdernummer med foranstillet nul blokerer | Bestået |
+| Eksport opretter indberetning og detaljer, låser tillæggene, genskaber filen og laver e-mailudkast | Bestået |
+| Statusforløb: annulleret, indberettet, afregnet og advarsel ved genindberetning | Bestået |
+| Eksporteret bilag (B3 = C) genberegnet i LibreOffice: H3:I8 er identisk med appens aflæsning | Bestået |
+| Gennemklik: forhåndsvisning, B3-dialog, download, resultat, historik, overblik, indstillinger og mobil uden JavaScript-fejl | Bestået |
+
+Ikke gennemført: åbning i Microsoft Excel (ikke tilgængelig i testmiljøet) og valg af indberetningsmappe med mappevælgeren (kan ikke automatiseres).
+
 ### Sådan køres testene
 
 ```

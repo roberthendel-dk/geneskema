@@ -227,7 +227,7 @@ tr.idag-raekke td{background:var(--accent-lys)}
    GRUNDLAG
    ================================================================ */
 const GS = window.GS = {};
-const APP_VERSION = '1.0.0-fase3';
+const APP_VERSION = '1.0.0-fase4';
 const SKEMA_VERSION = 3;
 const TESTTILSTAND = /[?&]test\b/.test(location.search);
 GS.APP_VERSION = APP_VERSION; GS.SKEMA_VERSION = SKEMA_VERSION;
@@ -1503,7 +1503,7 @@ UI.tegnMenu = () => {
     <a href="#arbejdstid"${side === 'arbejdstid' ? ' aria-current="page"' : ''}>${ikon('arbejdstid')}Arbejdstid</a>
     <button class="plus" data-h="ny-registrering" aria-label="Registrér arbejdstid"><span class="rund">${ikon('plus')}</span></button>
     <a href="#kalender"${side === 'kalender' ? ' aria-current="page"' : ''}>${ikon('kalender')}Kalender</a>
-    <button data-h="mobilmenu"${['import', 'indstillinger'].includes(side) ? ' aria-current="page"' : ''}>${ikon('mere')}Mere</button>` : '';
+    <button data-h="mobilmenu"${['import', 'indstillinger', 'indberetning', 'historik'].includes(side) ? ' aria-current="page"' : ''}>${ikon('mere')}Mere</button>` : '';
 };
 UI.tegnStatus = () => {
   const el = document.getElementById('filstatus');
@@ -3307,7 +3307,7 @@ const GENE = GS.GENE = (() => {
    * Returnerer { min: {lønart: minutter}, perioder: {lønart: [fraEpoch, tilEpoch]}, advarsler: [...], helligMin, regelVersion }
    */
   function beregn(e, pauser = []) {
-    const ud = { min: {}, perioder: {}, advarsler: [], helligMin: 0, helligNavne: [], regelVersion: 0 };
+    const ud = { min: {}, perioder: {}, segmenter: [], advarsler: [], helligMin: 0, helligNavne: [], regelVersion: 0 };
     const iv = BEREGN.interval(e);
     if (!iv) { if (e.varighed_min) ud.advarsler.push('mangler_tider'); return ud; }
     const rs = REGLER.forDato(e.dato);
@@ -3354,6 +3354,8 @@ const GENE = GS.GENE = (() => {
       if (hr === 'ikke_valgt') { flag.add('helligdag_regel_mangler'); if (!ud.helligNavne.includes(h.navn)) ud.helligNavne.push(h.navn); ud.helligMin++; }
       else if (hr === 'hverdag' && h && h.type !== 'saerlig') { ud.helligMin++; if (!ud.helligNavne.includes(h.navn)) ud.helligNavne.push(h.navn); }
       ud.min[la] = (ud.min[la] || 0) + 1;
+      const sidste = ud.segmenter[ud.segmenter.length - 1];
+      if (sidste && sidste.la === la && sidste.til === t) sidste.til = t + 60000; else ud.segmenter.push({ la, fra: t, til: t + 60000 });
       const p = ud.perioder[la];
       if (!p) ud.perioder[la] = [t, t + 60000]; else { p[0] = Math.min(p[0], t); p[1] = Math.max(p[1], t + 60000); }
     }
@@ -3619,7 +3621,7 @@ SKÆRM.genetillaeg = () => {
         }).join('')}</tbody>
         <tfoot><tr><td colspan="6">${vist.length} tillæg</td><td class="n">${U.fmtTimerDec(sum(vist))}</td><td colspan="3"></td></tr></tfoot></table></div>`
         : tom(DATA.aktive('Arbejdstid').some(r => r.start_tid) ? 'Ingen tillæg matcher filtrene.' : 'Ingen genetillæg endnu. Tillæg beregnes automatisk ud fra arbejdstid med start- og sluttidspunkt.')}
-      <p class="lille daempet" style="margin:10px 0 0">Genetimer er en del af arbejdstiden og lægges ikke oven i. Helligdage vises som særskilt kategori, men tælles kun én gang. Lønbilag oprettes i fase 4.</p>
+      <p class="lille daempet" style="margin:10px 0 0">Genetimer er en del af arbejdstiden og lægges ikke oven i. Helligdage vises som særskilt kategori, men tælles kun én gang.</p>
     </div>`;
 };
 SKÆRM.efter_genetillaeg = () => {
@@ -3852,6 +3854,617 @@ HANDLINGER.mobilmenu = () => {
   const g = document.querySelector('.dialog .gitter');
   if (g) g.insertAdjacentHTML('afterbegin', `<a class="knap stor" href="#genetillaeg">${ikon('gene')}Genetillæg</a><a class="knap stor" href="#konstitution">${ikon('konst')}Konstitutionstillæg</a>`);
 };
+
+/* Den officielle lønbilagsskabelon, uændret (SHA-256 9dfddba8…) */
+const SKABELON_B64 = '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';
+
+/* ================================================================
+   LØNBILAGSSKABELONEN: indlejret original, simulering og udfyldning
+   ================================================================ */
+const SKABELON = GS.SKABELON = (() => {
+  const HASH = '9dfddba87366a3fc7a21a94951ab5c735ae463222cef7b644772e241141838dd';
+  const VERSION = 'V1.7 (16-03-18)';
+  const HVERDAG = Array.from({ length: 16 }, (_, i) => 13 + 2 * i);
+  const WEEKEND = Array.from({ length: 10 }, (_, i) => 50 + i);
+  const WHITELIST = new Set(['B1', 'B2', 'D63', 'G63', 'D64', 'G64']);
+  for (const r of [...HVERDAG, ...WEEKEND]) for (const k of 'ABCDEF') WHITELIST.add(k + r);
+  let cache = null;
+  function bytes() {
+    if (!cache) { const s = atob(SKABELON_B64); cache = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) cache[i] = s.charCodeAt(i); }
+    return cache;
+  }
+  async function kontrollér(b = bytes()) { const h = await U.sha256(b); return { ok: h === HASH, hash: h }; }
+
+  /* --- Præcis genskabelse af skabelonens formler (se docs/01-skabelon.md §4) --- */
+  function hverdag(C = 0, D = 0, E = 0, F = 0) {
+    const K = C + D === 0 ? 0 : C + D / 60;
+    const L = C + D === 0 ? 0 : (E + F === 0 ? 24 : (E <= 6 ? E + 24 + F / 60 : E + F / 60));
+    const N = L > 18 ? 1 : 0;
+    const top = [], bund = [];
+    for (let j = 0; j < 12; j++) {
+      const h = 18 + j, forrige = j === 0 ? N : top[j - 1];
+      top[j] = L >= h + 1 ? 1 : (L - h < 0 ? 0 : L - h * forrige);
+      bund[j] = K > h ? (K - h > 1 ? -1 : -K + h) : 0;
+    }
+    const G = top[0] + bund[0], H = top[1] + bund[1];
+    let I = 0; for (let j = 2; j < 12; j++) I += top[j] + bund[j];
+    return { K, L, N, top, bund, G, H, I };
+  }
+  function weekend(C = 0, D = 0, E = 0, F = 0) {
+    const K = C + D === 0 ? 0 : C + D / 60;
+    const L = C + D + E + F === 0 ? 0 : (C + D / 60 > E + F / 60 ? E + F / 60 + 24 : E + F / 60);
+    const G = C + D + E + F > 0 ? L - K : 0;
+    return { K, L, G };
+  }
+  const KOL = 'OPQRSTUVWXYZ';
+  /** Alle formelcellers værdier ud fra de udfyldte celler */
+  function simulér(celler) {
+    const n = ref => { const v = celler[ref]; return typeof v === 'number' ? v : 0; };
+    const v = {};
+    let G45 = 0, H45 = 0, I45 = 0, G60 = 0;
+    for (const r of HVERDAG) {
+      const x = hverdag(n('C' + r), n('D' + r), n('E' + r), n('F' + r));
+      Object.assign(v, { ['G' + r]: x.G, ['H' + r]: x.H, ['I' + r]: x.I, ['K' + r]: x.K, ['L' + r]: x.L, ['N' + r]: x.N });
+      for (let j = 0; j < 12; j++) { v[KOL[j] + r] = x.top[j]; v[KOL[j] + (r + 1)] = x.bund[j]; }
+      G45 += x.G; H45 += x.H; I45 += x.I;
+    }
+    for (const r of WEEKEND) { const x = weekend(n('C' + r), n('D' + r), n('E' + r), n('F' + r)); Object.assign(v, { ['G' + r]: x.G, ['K' + r]: x.K, ['L' + r]: x.L }); G60 += x.G; }
+    Object.assign(v, { G45, H45, I45, G60 });
+    const G63 = n('G63'), G64 = n('G64');
+    const aflæs = [['1030', G45], ['1031', H45], ['1032', I45], ['1033', G60], ['1046', G63], ['1047', G64]];
+    aflæs.forEach(([la, antal], i) => { v['H' + (3 + i)] = antal === 0 ? '' : Number(la); v['I' + (3 + i)] = antal === 0 ? '' : antal; });
+    return { værdier: v, aflæsning: aflæs.map(([la, antal]) => ({ loenart: la, antal })) };
+  }
+
+  /* --- XML-redigering af enkeltceller --- */
+  const celleRe = ref => new RegExp('<c r="' + ref + '"((?: [^>]*?)?)(?:/>|>([\\s\\S]*?)</c>)');
+  function sætInput(xml, ref, værdi) {
+    if (!WHITELIST.has(ref)) throw new Error(`Cellen ${ref} er ikke en godkendt celle.`);
+    const m = xml.match(celleRe(ref));
+    if (!m) throw new Error(`Cellen ${ref} findes ikke i skabelonen.`);
+    if (m[2] && m[2].includes('<f')) throw new Error(`Cellen ${ref} indeholder en formel.`);
+    const s = (m[1].match(/ s="\d+"/) || [''])[0];
+    let ny;
+    if (værdi == null || værdi === '') ny = `<c r="${ref}"${s}/>`;
+    else if (typeof værdi === 'number') ny = `<c r="${ref}"${s}><v>${værdi}</v></c>`;
+    else ny = `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${U.xmlEsc(værdi)}</t></is></c>`;
+    return xml.replace(m[0], ny);
+  }
+  function sætCachet(xml, ref, værdi) {
+    const m = xml.match(celleRe(ref));
+    if (!m || !m[2] || !m[2].includes('<f')) return xml;
+    const f = m[2].match(/<f[\s\S]*?(?:\/>|<\/f>)/)[0];
+    const attrs = m[1].replace(/ t="[^"]*"/, '');
+    const ny = typeof værdi === 'number' ? `<c r="${ref}"${attrs}>${f}<v>${værdi}</v></c>` : `<c r="${ref}"${attrs} t="str">${f}<v>${U.xmlEsc(værdi ?? '')}</v></c>`;
+    return xml.replace(m[0], ny);
+  }
+
+  /** Udfylder en kopi af skabelonen. b3: 'a' | 'b' | 'c' | 'd' (genberegning, se beslutning B3) */
+  async function udfyld(celler, b3, kilde = bytes()) {
+    const td = new TextDecoder();
+    const katalog = ZIP.læsKatalog(kilde);
+    const ud = [];
+    for (const f of katalog) {
+      if (f.navn === 'xl/worksheets/sheet1.xml') {
+        let xml = td.decode(await f.data());
+        for (const [ref, v] of Object.entries(celler)) xml = sætInput(xml, ref, v);
+        if (b3 === 'b' || b3 === 'c') { const { værdier } = simulér(celler); for (const [ref, v] of Object.entries(værdier)) xml = sætCachet(xml, ref, v); }
+        ud.push({ navn: f.navn, data: xml });
+      } else if (f.navn === 'xl/workbook.xml' && (b3 === 'a' || b3 === 'c')) {
+        const xml = td.decode(await f.data());
+        if (!xml.includes('<calcPr calcId="191029"/>')) throw new Error('Skabelonens beregningsindstilling er ikke som forventet.');
+        ud.push({ navn: f.navn, data: xml.replace('<calcPr calcId="191029"/>', '<calcPr calcId="191029" fullCalcOnLoad="1"/>') });
+      } else ud.push({ navn: f.navn, rå: f.rå, crc: f.crc, ustr: f.ustr, metode: f.metode });
+    }
+    return ZIP.skriv(ud);
+  }
+
+  /** Sammenligner originalen med den udfyldte fil del for del (§39) */
+  async function valider(ny, celler, b3, original = bytes()) {
+    const fejl = [];
+    const td = new TextDecoder();
+    const A = ZIP.læsKatalog(original), B = ZIP.læsKatalog(ny);
+    if (A.length !== B.length || A.some((f, i) => f.navn !== B[i].navn)) fejl.push('Den udfyldte fil har ikke de samme dele som skabelonen.');
+    const normalisér = (xml, fjernV) => xml.replace(/<c r="([A-Z]+\d+)"((?: [^>]*?)?)(?:\/>|>([\s\S]*?)<\/c>)/g, (hel, ref, attrs, ind) => {
+      if (WHITELIST.has(ref)) return `<c r="${ref}"/>`;
+      if (fjernV && ind && ind.includes('<f')) return `<c r="${ref}"${attrs.replace(/ t="[^"]*"/, '')}>${ind.replace(/<v\/>|<v>[\s\S]*?<\/v>/, '')}</c>`;
+      return hel;
+    });
+    for (const fa of A) {
+      const fb = B.find(x => x.navn === fa.navn); if (!fb) continue;
+      const a = await fa.data(), b = await fb.data();
+      if (fa.navn === 'xl/worksheets/sheet1.xml') {
+        const xa = td.decode(a), xb = td.decode(b);
+        if (new DOMParser().parseFromString(xb, 'application/xml').getElementsByTagName('parsererror').length) { fejl.push('Arket i den udfyldte fil er ikke gyldig XML.'); continue; }
+        const fjernV = b3 === 'b' || b3 === 'c';
+        if (normalisér(xa, fjernV) !== normalisér(xb, fjernV)) fejl.push('Der er ændret andet end de godkendte celler i arket.');
+        for (const ref of WHITELIST) {
+          const ma = xa.match(celleRe(ref)), mb = xb.match(celleRe(ref));
+          const sa = (ma?.[1].match(/ s="\d+"/) || [''])[0], sb = (mb?.[1].match(/ s="\d+"/) || [''])[0];
+          if (sa !== sb) fejl.push(`Formateringen af ${ref} er ændret.`);
+        }
+        for (const tag of ['sheetProtection', 'mergeCells', 'dataValidations', 'pageSetup', 'pageMargins', 'cols', 'sheetViews', 'headerFooter']) {
+          const ra = xa.match(new RegExp('<' + tag + '[\\s\\S]*?(?:/>|</' + tag + '>)')), rb = xb.match(new RegExp('<' + tag + '[\\s\\S]*?(?:/>|</' + tag + '>)'));
+          if ((ra && ra[0]) !== (rb && rb[0])) fejl.push(`${tag} er ændret.`);
+        }
+        const skjultA = (xa.match(/<row r="\d+"[^>]*hidden="1"/g) || []).length, skjultB = (xb.match(/<row r="\d+"[^>]*hidden="1"/g) || []).length;
+        if (skjultA !== skjultB) fejl.push('Skjulte rækker er ændret.');
+        // De skrevne værdier skal stå i filen
+        const rå = await XLSX.læs(ny), ark = rå.ark[0];
+        for (const [ref, v] of Object.entries(celler)) {
+          const r = +ref.match(/\d+/)[0] - 1, k = XLSX.kolIndeks(ref);
+          const c = ark.rækker[r]?.[k];
+          const fundet = c ? c.v : null;
+          if (!(fundet === v || (v === '' && fundet == null) || (v == null && fundet == null))) fejl.push(`Værdien i ${ref} er ikke skrevet korrekt.`);
+        }
+      } else if (fa.navn === 'xl/workbook.xml' && (b3 === 'a' || b3 === 'c')) {
+        if (td.decode(a) !== td.decode(b).replace(' fullCalcOnLoad="1"', '')) fejl.push('Projektmappen er ændret ud over genberegningsindstillingen.');
+      } else if (a.length !== b.length || a.some((x, i) => x !== b[i])) fejl.push(`Delen ${fa.navn} er ændret.`);
+    }
+    return { ok: !fejl.length, fejl };
+  }
+  return { HASH, VERSION, HVERDAG, WEEKEND, WHITELIST, bytes, kontrollér, hverdag, weekend, simulér, udfyld, valider, sætInput };
+})();
+
+/* Segmenter: sammenhængende minutter med samme lønart (bruges til lønbilagets rækker) */
+GENE.segmenter = (e, pauser = []) => GENE.beregn(e, pauser).segmenter || [];
+
+
+/* ================================================================
+   LØNBILAG: udvælgelse, rækker, flere bilag og eksport
+   ================================================================ */
+const LØNBILAG = GS.LØNBILAG = (() => {
+  const B3_TEKST = {
+    c: 'Korrekte resultater skrives i filen, og Excel regner selv efter ved åbning (anbefalet)',
+    b: 'Korrekte resultater skrives i filen (ingen ændring af beregningsindstillingen)',
+    a: 'Excel og LibreOffice regner efter ved åbning (forhåndsvisninger viser 0)',
+    d: 'Ingen ændring uden for de godkendte felter (aflæsningsområdet kan vise 0)',
+  };
+  const kvarter = m => m % 15 === 0;
+  /** Afrunder en rækkes start og slut til kvarterer efter den godkendte regel */
+  function afrundSpan(fraMin, tilMin, metode) {
+    if (metode === 'naermeste') return [Math.round(fraMin / 15) * 15, Math.round(tilMin / 15) * 15];
+    if (metode === 'ned') return [Math.ceil(fraMin / 15) * 15, Math.floor(tilMin / 15) * 15];   // færre minutter
+    if (metode === 'op') return [Math.floor(fraMin / 15) * 15, Math.ceil(tilMin / 15) * 15];    // flere minutter
+    return [fraMin, tilMin];
+  }
+  /**
+   * Bygger lønbilagets indhold.
+   * valg: { fra, til, medEksporterede, medIndberettede, fravalgt: Set(spanNøgle), anledning: {spanNøgle: tekst}, konstDato: {id: dato} }
+   */
+  function byg(valg = {}) {
+    GENE.synk();
+    const fra = valg.fra || '0000-01-01', til = valg.til || '9999-12-31';
+    const m = DATA.medarbejder();
+    const global = [];
+    if (!m.navn) global.push('Medarbejderens navn mangler. Udfyld profilen under Indstillinger.');
+    const nr = String(m.medarbejdernummer || '').trim();
+    if (!/^[1-9]\d{2,3}$/.test(nr)) global.push(nr ? `Medarbejdernummeret "${nr}" kan ikke stå i lønbilaget. Skabelonen accepterer kun hele tal fra 100 til 9999 uden foranstillet nul.` : 'Medarbejdernummeret mangler. Udfyld profilen under Indstillinger.');
+    const I = NORM.indeks();
+    const alle = DATA.aktive('Genetillæg').filter(r => r.dato >= fra && r.dato <= til);
+    const blokeret = [], kontrol = [], eksporterede = [], indberettede = [];
+    const medtag = r => r.status === 'klar' || (r.status === 'eksporteret' && valg.medEksporterede) || ((r.status === 'indberettet' || r.status === 'afregnet') && valg.medIndberettede);
+    for (const r of alle) {
+      if (r.status === 'kræver_kontrol') kontrol.push(r);
+      if (r.status === 'eksporteret') eksporterede.push(r);
+      if (r.status === 'indberettet' || r.status === 'afregnet') indberettede.push(r);
+    }
+    const perArb = new Map();
+    for (const r of alle.filter(medtag)) { if (!perArb.has(r.arbejde_id)) perArb.set(r.arbejde_id, []); perArb.get(r.arbejde_id).push(r); }
+    const spans = [];
+        for (const [arbId, rækker] of perArb) {
+      const e = DATA.find('Arbejdstid', arbId);
+      const blok = (tekst) => blokeret.push({ tekst, dato: rækker[0].dato, anledning: rækker[0].anledning, ids: rækker.map(r => r.id) });
+      if (!e) { blok('Arbejdstidsregistreringen findes ikke længere.'); continue; }
+      const b = GENE.beregn(e, I.pauser.get(e.id) || []);
+      const fravalgt = new Set(), tilladt = new Set();
+      let stop = false;
+      for (const r of rækker) {
+        if (r.manuel_markering) { blok(`Manuelt tilføjet tillæg (${r.loenart}) kan ikke skrives i skabelonen, fordi den beregner ud fra tidspunkter. Indberet det på anden vis.`); stop = true; break; }
+        if (r.loenart === 'H') { blok('Helligdagstillæg efter særskilt regel kan ikke repræsenteres i lønbilagsskabelonen.'); stop = true; break; }
+        if (!(r.loenart in b.min)) { blok(`Lønarten ${r.loenart} er ændret ved korrektion og passer ikke med tidspunkterne. Skabelonen beregner ud fra tidspunkter.`); stop = true; break; }
+        if (r.korrigeret && Number(r.godkendt_min) === 0) { fravalgt.add(r.loenart); continue; }
+        if (r.korrigeret && Number(r.godkendt_min) !== Number(r.beregnet_min)) { blok(`Korrigeret antal timer (${U.fmtTimerDec(r.godkendt_min)} i stedet for ${U.fmtTimerDec(r.beregnet_min)}) kan ikke skrives i skabelonen, som beregner ud fra tidspunkter. Ret arbejdstiden i stedet.`); stop = true; break; }
+        tilladt.add(r.loenart);
+      }
+      if (stop) continue;
+      // Sammenhængende perioder pr. afsnit
+      const segs = b.segmenter.filter(s => tilladt.has(s.la) && !fravalgt.has(s.la));
+      const afsnit = la => la === '1033' ? 'weekend' : 'hverdag';
+      const grupper = [];
+      for (const s of segs) {
+        const g = grupper[grupper.length - 1];
+        if (g && g.afsnit === afsnit(s.la) && g.til === s.fra) { g.til = s.til; g.la.add(s.la); }
+        else grupper.push({ afsnit: afsnit(s.la), fra: s.fra, til: s.til, la: new Set([s.la]) });
+      }
+      for (const g of grupper) {
+        const a = TID.dele(g.fra), z = TID.dele(g.til);
+        const nøgle = arbId + '|' + g.fra;
+        let fraMin = U.tidTilMin(a.tid), tilMin = U.tidTilMin(z.tid) + U.dageMellem(a.dato, z.dato) * 1440;
+        [fraMin, tilMin] = afrundSpan(fraMin, tilMin, REGLER.forDato(e.dato).p.afrunding?.metode || 'ingen');
+        const span = { nøgle, arbejde_id: arbId, afsnit: g.afsnit, dato: a.dato, anledning: valg.anledning?.[nøgle] ?? (rækker.find(r => g.la.has(r.loenart))?.anledning || e.anledning || ''), ids: rækker.filter(r => g.la.has(r.loenart)).map(r => r.id), fejl: [], advarsler: [] };
+        if (!kvarter(fraMin) || !kvarter(tilMin)) span.fejl.push(`Minuttal ${U.fmtTid(U.minTilTid(fraMin))}–${U.fmtTid(U.minTilTid(tilMin))}: skabelonen accepterer kun 0, 15, 30 og 45 minutter. Vælg en afrundingsregel eller ret tidspunkterne.`);
+        if (tilMin <= fraMin) span.fejl.push('Perioden forsvinder ved afrunding.');
+        span.start = U.minTilTid(fraMin); span.slut = U.minTilTid(tilMin);
+        span.slutDato = U.datoPlus(a.dato, Math.floor(tilMin / 1440));
+        const C = Math.floor(fraMin / 60) % 24, D = fraMin % 60, E = Math.floor(tilMin / 60) % 24, F = tilMin % 60;
+        span.celler = { C, D, E, F };
+        // Forventet efter reglerne for de afrundede tider, sammenlignet med skabelonens formler
+        const forv = GENE.beregn({ id: 'x', dato: e.dato, start_dato: a.dato, start_tid: span.start, slut_dato: span.slutDato, slut_tid: span.slut }, []).min;
+        const forventet = {}; for (const la of g.la) forventet[la] = forv[la] || 0;
+        for (const la of Object.keys(forv)) if (!g.la.has(la) && afsnit(la) === g.afsnit && !fravalgt.has(la)) forventet[la] = forv[la];
+        span.forventet = forventet;
+        let sim;
+        if (g.afsnit === 'hverdag') { const x = SKABELON.hverdag(C, D, E, F); sim = { '1030': x.G, '1031': x.H, '1032': x.I }; }
+        else { const x = SKABELON.weekend(C, D, E, F); sim = { '1033': x.G }; }
+        span.skabelon = sim;
+        for (const la of Object.keys(sim)) if (Math.abs(sim[la] * 60 - (forventet[la] || 0)) > 0.01) {
+          span.fejl.push(`Denne arbejdsperiode kan ikke overføres korrekt til den eksisterende Excel-skabelon: skabelonen ville give ${U.fmtTimerDec(sim[la] * 60)} timer i ${la}, men reglerne giver ${U.fmtTimerDec(forventet[la] || 0)}.`);
+          break;
+        }
+        if (!span.anledning) span.advarsler.push('Anledning mangler.');
+        if (rækker.some(r => r.status === 'eksporteret')) span.advarsler.push('Tillægget er allerede eksporteret i et tidligere lønbilag.');
+        if (rækker.some(r => r.status === 'indberettet' || r.status === 'afregnet')) span.advarsler.push('Tillægget er allerede indberettet. Genindberetning kan give dobbelt udbetaling.');
+        spans.push(span);
+      }
+    }
+    spans.sort((x, y) => (x.dato + x.start).localeCompare(y.dato + y.start));
+    // Konstitution
+    const konst = DATA.aktive('Konstitution').filter(k => k.start_dato >= fra && k.start_dato <= til && (k.status === 'klar' || (k.status === 'eksporteret' && valg.medEksporterede) || ((k.status === 'indberettet' || k.status === 'afregnet') && valg.medIndberettede)) && KONST.status(k) !== 'kræver_kontrol')
+      .sort((a, b) => a.start_dato.localeCompare(b.start_dato)).map(k => ({ id: k.id, loenart: k.loenart, antal: Number(k.antal_enheder), dato: valg.konstDato?.[k.id] || k.start_dato, periode: [k.start_dato, k.slut_dato], status: k.status }));
+    const konstKontrol = DATA.aktive('Konstitution').filter(k => k.start_dato >= fra && k.start_dato <= til && KONST.status(k) === 'kræver_kontrol');
+    // Fordeling på bilag
+    const fravalgt = valg.fravalgt || new Set();
+    const ok = spans.filter(s => !s.fejl.length && !fravalgt.has(s.nøgle));
+    const hv = ok.filter(s => s.afsnit === 'hverdag'), we = ok.filter(s => s.afsnit === 'weekend');
+    const k46 = konst.filter(k => k.loenart === '1046' && !fravalgt.has('K|' + k.id)), k47 = konst.filter(k => k.loenart === '1047' && !fravalgt.has('K|' + k.id));
+    const antal = Math.max(Math.ceil(hv.length / 16), Math.ceil(we.length / 10), k46.length, k47.length);
+    const bilag = [];
+    for (let i = 0; i < antal; i++) {
+      const b = { nr: i + 1, hverdag: hv.slice(i * 16, i * 16 + 16), weekend: we.slice(i * 10, i * 10 + 10), k1046: k46[i] || null, k1047: k47[i] || null };
+      const celler = { B1: m.navn || '', B2: Number(nr) };
+      b.hverdag.forEach((s, j) => { const r = SKABELON.HVERDAG[j]; Object.assign(celler, { ['A' + r]: XLSX.datoTilSerie(s.dato), ['B' + r]: s.anledning || '', ['C' + r]: s.celler.C, ['D' + r]: s.celler.D, ['E' + r]: s.celler.E, ['F' + r]: s.celler.F }); });
+      b.weekend.forEach((s, j) => { const r = SKABELON.WEEKEND[j]; Object.assign(celler, { ['A' + r]: XLSX.datoTilSerie(s.dato), ['B' + r]: s.anledning || '', ['C' + r]: s.celler.C, ['D' + r]: s.celler.D, ['E' + r]: s.celler.E, ['F' + r]: s.celler.F }); });
+      if (b.k1046) Object.assign(celler, { D63: XLSX.datoTilSerie(b.k1046.dato), G63: b.k1046.antal });
+      if (b.k1047) Object.assign(celler, { D64: XLSX.datoTilSerie(b.k1047.dato), G64: b.k1047.antal });
+      // Tomme tekstfelter skrives ikke
+      for (const [k, v] of Object.entries(celler)) if (v === '') delete celler[k];
+      b.celler = celler;
+      b.aflæsning = SKABELON.simulér(celler).aflæsning;
+      bilag.push(b);
+    }
+    return { fra, til, global, spans, blokeret, kontrol, konstKontrol, eksporterede, indberettede, konst, bilag };
+  }
+  function filnavn(fra, til, nr, bilagNr, antal, basis) {
+    const md = fra.slice(0, 7) === til.slice(0, 7) && fra !== '0000-01-01' ? fra.slice(0, 7) : (til === '9999-12-31' ? TID.idag().slice(0, 7) : til.slice(0, 7));
+    const b = (basis || `Genetillæg_${md}_${nr}`).replace(/\.xlsx$/i, '').replace(/[^\p{L}\p{N} ._-]/gu, '');
+    return antal > 1 ? `${b}_${U.pad(bilagNr)}.xlsx` : `${b}.xlsx`;
+  }
+  /** Opretter filerne, validerer dem og registrerer eksporten */
+  async function eksportér(resultat, { b3, basisnavn = null } = {}) {
+    if (resultat.global.length) throw new Error(resultat.global[0]);
+    if (!resultat.bilag.length) throw new Error('Der er ingen tillæg, der kan eksporteres.');
+    if (!['a', 'b', 'c', 'd'].includes(b3)) throw new Error('Vælg, hvordan lønbilagets resultater skal genberegnes.');
+    const k = await SKABELON.kontrollér();
+    if (!k.ok) throw new Error('Excel-skabelonen kunne ikke valideres. Eksporten er stoppet.');
+    const nr = String(DATA.medarbejder().medarbejdernummer).trim();
+    const filer = [];
+    for (const b of resultat.bilag) {
+      const bytes = await SKABELON.udfyld(b.celler, b3);
+      const v = await SKABELON.valider(bytes, b.celler, b3);
+      if (!v.ok) throw new Error('Excel-skabelonen kunne ikke valideres. Eksporten er stoppet. ' + v.fejl.join(' '));
+      filer.push({ bilag: b, bytes, navn: filnavn(resultat.fra, resultat.til, nr, b.nr, resultat.bilag.length, basisnavn) });
+    }
+    // Gem i indberetningsmappen eller som download
+    let placering = 'download';
+    const mappe = await IDB.hent('indberetningsMappe').catch(() => null);
+    if (mappe) {
+      try {
+        if ((await mappe.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await mappe.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('Ingen adgang');
+        const år = await mappe.getDirectoryHandle(TID.idag().slice(0, 4), { create: true });
+        for (const f of filer) { const fh = await år.getFileHandle(f.navn, { create: true }); const w = await fh.createWritable(); await w.write(f.bytes); await w.close(); }
+        placering = `${mappe.name}/${TID.idag().slice(0, 4)}`;
+      } catch (e) { console.warn(e); placering = 'download'; }
+    }
+    if (placering === 'download') {
+      if (filer.length === 1) HENT.download(filer[0].bytes, filer[0].navn);
+      else HENT.download(await ZIP.skriv(filer.map(f => ({ navn: f.navn, data: f.bytes }))), filer[0].navn.replace(/_01\.xlsx$/, '.zip'), 'application/zip');
+    }
+    // Registrér
+    const nu = TID.nuISO(), poster = [];
+    for (const f of filer) {
+      const b = f.bilag;
+      const rec = DATA.opret('Indberetninger', { filnavn: f.navn, periode_fra: resultat.fra === '0000-01-01' ? null : resultat.fra, periode_til: resultat.til === '9999-12-31' ? null : resultat.til, eksporteret: nu, status: 'eksporteret', skabelon_hash: SKABELON.HASH, skabelon_version: SKABELON.VERSION, bilag_nr: b.nr, fil_placering: placering, genskabt: false, bemaerkning: 'Genberegning: ' + b3 });
+      for (const [celle, v] of Object.entries(b.celler)) DATA.opret('Indberetningsdetaljer', { eksport_id: rec.id, celle, vaerdi: String(v), type: typeof v === 'number' ? 'tal' : 'tekst', registrering_id: null, loenart: null, antal: null }, { log: false });
+      for (const a of b.aflæsning) if (a.antal) DATA.opret('Indberetningsdetaljer', { eksport_id: rec.id, celle: 'aflæsning:' + a.loenart, vaerdi: String(a.antal), type: 'tal', registrering_id: null, loenart: a.loenart, antal: a.antal }, { log: false });
+      for (const s of [...b.hverdag, ...b.weekend]) {
+        for (const id of s.ids) {
+          const r = DATA.find('Genetillæg', id);
+          DATA.opret('Indberetningsdetaljer', { eksport_id: rec.id, celle: null, vaerdi: s.start + '–' + s.slut, type: 'tillæg', registrering_id: id, loenart: r.loenart, antal: (s.skabelon[r.loenart] || 0) }, { log: false });
+          DATA.ret('Genetillæg', id, { status: 'eksporteret', eksport_id: rec.id, anledning: s.anledning || r.anledning });
+        }
+      }
+      for (const kk of [b.k1046, b.k1047].filter(Boolean)) {
+        DATA.opret('Indberetningsdetaljer', { eksport_id: rec.id, celle: kk.loenart === '1046' ? 'D63' : 'D64', vaerdi: kk.dato, type: 'konstitution', registrering_id: kk.id, loenart: kk.loenart, antal: kk.antal }, { log: false });
+        DATA.ret('Konstitution', kk.id, { status: 'eksporteret', eksport_id: rec.id });
+      }
+      poster.push(rec);
+    }
+    return { filer, poster, placering };
+  }
+  /** Genskaber et lønbilag fra det historiske øjebliksbillede */
+  async function genskab(eksportId) {
+    const rec = DATA.find('Indberetninger', eksportId);
+    if (!rec) throw new Error('Indberetningen findes ikke.');
+    if (rec.skabelon_hash !== SKABELON.HASH) throw new Error('Lønbilaget er lavet med en anden skabelonversion, som ikke er installeret.');
+    const celler = {};
+    for (const d of DATA.tabeller.Indberetningsdetaljer.filter(d => d.eksport_id === eksportId && d.celle && SKABELON.WHITELIST.has(d.celle) && d.type !== 'konstitution')) celler[d.celle] = d.type === 'tal' ? Number(d.vaerdi) : d.vaerdi;
+    const b3 = String(rec.bemaerkning || '').match(/Genberegning: ([abcd])/)?.[1] || 'd';
+    const bytes = await SKABELON.udfyld(celler, b3);
+    const v = await SKABELON.valider(bytes, celler, b3);
+    if (!v.ok) throw new Error('Det genskabte lønbilag kunne ikke valideres. ' + v.fejl.join(' '));
+    return { bytes, navn: rec.filnavn.replace(/\.xlsx$/i, '') + '_genskabt.xlsx', celler };
+  }
+  function sætStatus(eksportId, status) {
+    const rec = DATA.find('Indberetninger', eksportId); if (!rec) return;
+    const nu = TID.nuISO();
+    const felter = { status };
+    if (status === 'indberettet') felter.indberettet = nu;
+    if (status === 'afregnet') felter.afregnet = nu;
+    DATA.ret('Indberetninger', eksportId, felter);
+    for (const r of DATA.aktive('Genetillæg').filter(r => r.eksport_id === eksportId)) {
+      if (status === 'annulleret') DATA.ret('Genetillæg', r.id, { status: 'klar', eksport_id: null });
+      else DATA.ret('Genetillæg', r.id, { status });
+    }
+    for (const k of DATA.aktive('Konstitution').filter(k => k.eksport_id === eksportId)) {
+      if (status === 'annulleret') DATA.ret('Konstitution', k.id, { status: 'klar', eksport_id: null });
+      else DATA.ret('Konstitution', k.id, { status });
+    }
+    if (status === 'annulleret') GENE.synk();
+  }
+  function mailto(poster) {
+    const m = DATA.medarbejder();
+    const til = m.email_loen || 'loenbilag@sn.dk';
+    const fra = poster[0]?.periode_fra, t = poster[0]?.periode_til;
+    const md = fra && t && fra.slice(0, 7) === t.slice(0, 7) ? U.MAANEDER[+fra.slice(5, 7) - 1] + ' ' + fra.slice(0, 4) : (fra && t ? `${U.fmtDato(fra, 'tal')}–${U.fmtDato(t, 'tal')}` : 'perioden');
+    const emne = `Genetillæg for ${md}`;
+    const tekst = `Hej\n\nVedhæftet er mit lønbilag${poster.length > 1 ? ' (' + poster.length + ' filer)' : ''} med genetillæg og eventuelle konstitutionstillæg for ${md}.\n\n${poster.map(p => '· ' + p.filnavn).join('\n')}\n\nVenlig hilsen\n\n${m.navn || ''}`;
+    return `mailto:${encodeURIComponent(til)}?subject=${encodeURIComponent(emne)}&body=${encodeURIComponent(tekst)}`;
+  }
+  return { B3_TEKST, byg, eksportér, genskab, sætStatus, mailto, filnavn, afrundSpan };
+})();
+
+
+/* ================================================================
+   INDBERETNING (opret lønbilag)
+   ================================================================ */
+const IB = GS.IB = { periode: 'ikke', fra: '', til: '', medEksporterede: false, medIndberettede: false, fravalgt: new Set(), anledning: {}, konstDato: {}, filnavn: '', resultat: null };
+function ibPeriode() {
+  const idag = TID.idag();
+  switch (IB.periode) {
+    case 'maaned': return [idag.slice(0, 8) + '01', idag.slice(0, 8) + '31'];
+    case 'forrige': { const d = U.datoPlus(idag.slice(0, 8) + '01', -1); return [d.slice(0, 8) + '01', d]; }
+    case 'selv': return [IB.fra || '0000-01-01', IB.til || '9999-12-31'];
+    default: return ['0000-01-01', '9999-12-31'];
+  }
+}
+SKÆRM.indberetning = () => {
+  if (IB.resultat) return ibResultat();
+  const [fra, til] = ibPeriode();
+  const r = LØNBILAG.byg({ fra, til, medEksporterede: IB.medEksporterede, medIndberettede: IB.medIndberettede, fravalgt: IB.fravalgt, anledning: IB.anledning, konstDato: IB.konstDato });
+  IB.sidste = r;
+  const nr = String(DATA.medarbejder().medarbejdernummer || '');
+  const b3 = DATA.indstilling('lønbilag_genberegning');
+  const fejlSpans = r.spans.filter(s => s.fejl.length);
+  const okSpans = r.spans.filter(s => !s.fejl.length);
+  const total = { '1030': 0, '1031': 0, '1032': 0, '1033': 0, '1046': 0, '1047': 0 };
+  for (const b of r.bilag) for (const a of b.aflæsning) total[a.loenart] += a.antal;
+  const rækkeHtml = (s, nrIBilag) => `<tr${IB.fravalgt.has(s.nøgle) ? ' style="opacity:.5"' : ''}><td><input type="checkbox" aria-label="Medtag" data-ibvalg="${U.esc(s.nøgle)}"${IB.fravalgt.has(s.nøgle) ? '' : ' checked'}></td><td class="lille daempet">${nrIBilag ?? ''}</td><td style="white-space:nowrap">${U.fmtDato(s.dato)}</td>
+    <td><input data-ibanl="${U.esc(s.nøgle)}" value="${U.esc(s.anledning)}" style="min-height:30px;padding:4px 8px"${s.anledning ? '' : ' placeholder="Anledning mangler" aria-invalid="true"'}></td>
+    <td>${U.fmtTid(s.start)}</td><td>${U.fmtTid(s.slut)}${s.slutDato !== s.dato ? ' <span class="lille daempet">+1</span>' : ''}</td>
+    ${s.afsnit === 'hverdag' ? ['1030', '1031', '1032'].map(la => `<td class="n">${s.skabelon[la] ? U.fmtTimerDec(s.skabelon[la] * 60) : ''}</td>`).join('') : `<td class="n">${U.fmtTimerDec(s.skabelon['1033'] * 60)}</td>`}
+    <td class="lille">${s.advarsler.map(a => `<div style="color:var(--gul)">${U.esc(a)}</div>`).join('')}</td></tr>`;
+  const bilagHtml = r.bilag.map(b => `<div class="kort"><h2>Lønbilag ${r.bilag.length > 1 ? b.nr + ' af ' + r.bilag.length : ''}<span class="hoejre mono">${U.esc(LØNBILAG.filnavn(r.fra, r.til, nr, b.nr, r.bilag.length, IB.filnavn || null))}</span></h2>
+    <div class="gitter" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">
+      <div>
+        <h3 style="margin-top:0">Genetillæg på hverdage <span class="lille daempet">${b.hverdag.length} af 16 pladser</span></h3>
+        ${b.hverdag.length ? `<div class="tabelboks"><table><thead><tr><th></th><th>Række</th><th>Dato</th><th>Anledning</th><th>Start</th><th>Slut</th><th class="n">1030</th><th class="n">1031</th><th class="n">1032</th><th></th></tr></thead><tbody>${b.hverdag.map((s, j) => rækkeHtml(s, SKABELON.HVERDAG[j])).join('')}</tbody></table></div>` : '<p class="daempet lille">Ingen.</p>'}
+        <h3>Genetillæg i weekenden <span class="lille daempet">${b.weekend.length} af 10 pladser</span></h3>
+        ${b.weekend.length ? `<div class="tabelboks"><table><thead><tr><th></th><th>Række</th><th>Dato</th><th>Anledning</th><th>Start</th><th>Slut</th><th class="n">1033</th><th></th></tr></thead><tbody>${b.weekend.map((s, j) => rækkeHtml(s, SKABELON.WEEKEND[j])).join('')}</tbody></table></div>` : '<p class="daempet lille">Ingen.</p>'}
+        <h3>Konstitutionstillæg</h3>
+        ${b.k1046 || b.k1047 ? `<table><tbody>${[b.k1046, b.k1047].filter(Boolean).map(k => `<tr><td><input type="checkbox" data-ibvalg="K|${k.id}" checked aria-label="Medtag"></td><td>${k.loenart}</td><td>${U.fmtDato(k.periode[0], 'tal')}–${U.fmtDato(k.periode[1], 'tal')}</td><td>Dato i bilaget <input type="date" data-ibkdato="${k.id}" value="${k.dato}" style="width:auto;min-height:30px;padding:2px 6px"></td><td class="n">Antal ${k.antal}</td></tr>`).join('')}</tbody></table>` : '<p class="daempet lille">Ingen.</p>'}
+      </div>
+      <div><h3 style="margin-top:0">Sådan vil skabelonen vise det</h3><p class="lille daempet" style="margin:0 0 6px">Beregnet med skabelonens egne formler ("TIL AFLÆSNING")</p>
+        <table><thead><tr><th>Lønart</th><th class="n">Antal</th></tr></thead><tbody>${b.aflæsning.map(a => `<tr><td>${a.loenart}</td><td class="n">${a.antal ? (['1046', '1047'].includes(a.loenart) ? a.antal : U.fmtTimerDec(a.antal * 60)) : '–'}</td></tr>`).join('')}</tbody></table></div>
+    </div></div>`).join('');
+  const valg = (v, t) => `<option value="${v}"${IB.periode === v ? ' selected' : ''}>${t}</option>`;
+  return `
+  <div class="kort"><h2>Opret lønbilag<a class="hoejre" href="#historik">Tidligere indberetninger</a></h2>
+    <div class="raekke">
+      <div class="felt" style="width:240px"><label for="ib-periode">Periode</label><select id="ib-periode">${valg('ikke', 'Alle ikke-indberettede tillæg')}${valg('maaned', 'Indeværende måned')}${valg('forrige', 'Foregående måned')}${valg('selv', 'Selvvalgt periode')}</select></div>
+      ${IB.periode === 'selv' ? `<div class="felt"><label for="ib-fra">Fra</label><input type="date" id="ib-fra" value="${U.esc(IB.fra)}"></div><div class="felt"><label for="ib-til">Til</label><input type="date" id="ib-til" value="${U.esc(IB.til)}"></div>` : ''}
+      <label class="afkryds" style="align-self:end"><input type="checkbox" id="ib-eks"${IB.medEksporterede ? ' checked' : ''}> Medtag allerede eksporterede (${r.eksporterede.length})</label>
+      <label class="afkryds" style="align-self:end"><input type="checkbox" id="ib-ind"${IB.medIndberettede ? ' checked' : ''}> Genindberet indberettede (${r.indberettede.length})</label>
+    </div>
+    ${IB.medIndberettede ? `<div style="margin-top:10px">${advarselBoks('<b>Genindberetning:</b> Tillæg, der allerede er indberettet, kommer med igen. Det kan give dobbelt udbetaling. Brug det kun, hvis lønningsbogholderiet har bedt om et nyt bilag.', 'roed')}</div>` : ''}
+    ${r.eksporterede.length && !IB.medEksporterede ? `<div style="margin-top:10px">${advarselBoks(`${r.eksporterede.length} tillæg er eksporteret i et tidligere lønbilag, men ikke markeret som sendt. Du kan <a href="#historik">genbruge det tidligere lønbilag</a> eller bevidst medtage dem i et nyt.`, 'blaa')}</div>` : ''}
+  </div>
+  ${r.global.length ? `<div class="kort">${r.global.map(g => advarselBoks(U.esc(g) + ' <a href="#indstillinger/medarbejder">Ret profilen</a>.', 'roed')).join('')}</div>` : ''}
+  ${fejlSpans.length || r.blokeret.length || r.kontrol.length || r.konstKontrol.length ? `<div class="kort"><h2>Kommer ikke med</h2><div class="gitter" style="gap:6px">
+    ${r.kontrol.length ? advarselBoks(`${r.kontrol.length} tillæg kræver kontrol og kommer ikke med: ${[...new Set(r.kontrol.flatMap(x => advTekst(x)))].map(U.esc).join(' ')} <a href="#genetillaeg">Se dem</a>.`) : ''}
+    ${r.konstKontrol.length ? advarselBoks(`${r.konstKontrol.length} konstitutionsperiode(r) mangler godkendt lønart og antal. <a href="#konstitution">Godkend dem</a>.`) : ''}
+    ${r.blokeret.map(b => advarselBoks(`${U.fmtDato(b.dato)} ${U.esc(b.anledning || '')}: ${U.esc(b.tekst)}`, 'roed')).join('')}
+    ${fejlSpans.map(s => advarselBoks(`${U.fmtDato(s.dato)} ${U.fmtTid(s.start)}–${U.fmtTid(s.slut)} ${U.esc(s.anledning || '')}: ${s.fejl.map(U.esc).join(' ')}`, 'roed')).join('')}
+  </div></div>` : ''}
+  ${r.bilag.length ? bilagHtml : `<div class="kort">${tom('Der er ingen tillæg, der er klar til et lønbilag i den valgte periode.')}</div>`}
+  ${r.bilag.length ? `<div class="kort"><h2>Samlet lønartsoversigt</h2>
+    <table style="max-width:520px"><tbody>${Object.entries(total).map(([la, v]) => `<tr><td>${la}</td><td class="daempet">${U.esc(LØNARTER[la])}</td><td class="n">${v ? (['1046', '1047'].includes(la) ? v : U.fmtTimerDec(v * 60)) : '–'}</td></tr>`).join('')}</tbody></table>
+    <h3>Kontrol</h3><ul class="lille" style="list-style:none;padding:0;margin:0">
+      <li>✓ Skabelon ${U.esc(SKABELON.VERSION)}, kontrolsum kontrolleres ved eksport</li>
+      <li>✓ Kun godkendte celler udfyldes (${SKABELON.WHITELIST.size} celler)</li>
+      <li>✓ Alle rækker er kontrolleret mod skabelonens egne formler</li>
+      <li>${b3 ? '✓' : '!'} Genberegning: ${b3 ? U.esc(LØNBILAG.B3_TEKST[b3]) : 'vælges ved eksport'}</li>
+      ${okSpans.some(s => !s.anledning) ? '<li>! Nogle rækker mangler anledning</li>' : ''}
+    </ul>
+    <div class="raekke" style="margin-top:12px">
+      <div class="felt"><label for="ib-navn">Filnavn</label><input id="ib-navn" value="${U.esc(IB.filnavn || LØNBILAG.filnavn(r.fra, r.til, nr, 1, 1).replace(/\.xlsx$/, ''))}" style="width:320px"></div>
+      <button class="knap primaer stor" data-h="ib-eksporter" style="align-self:end"${r.global.length ? ' disabled' : ''}>Opret ${r.bilag.length > 1 ? r.bilag.length + ' lønbilag' : 'lønbilag'}</button>
+    </div>
+    <p class="lille daempet" style="margin:10px 0 0">Appen tager en kopi af den officielle skabelon og udfylder kun de godkendte felter. Filen kontrolleres del for del mod originalen, før den gemmes. Status bliver "Eksporteret". Først når du bekræfter, at bilaget er sendt, bliver den "Indberettet".</p>
+  </div>` : ''}`;
+};
+SKÆRM.efter_indberetning = () => {
+  const ind = document.getElementById('indhold');
+  const på = (s, fn, h = 'onchange') => { const e = ind.querySelector(s); if (e) e[h] = () => { fn(e); UI.tegn(); }; };
+  på('#ib-periode', e => { IB.periode = e.value; });
+  på('#ib-fra', e => { IB.fra = e.value; }); på('#ib-til', e => { IB.til = e.value; });
+  på('#ib-eks', e => { IB.medEksporterede = e.checked; });
+  på('#ib-ind', e => { IB.medIndberettede = e.checked; });
+  ind.querySelectorAll('[data-ibvalg]').forEach(c => c.onchange = () => { c.checked ? IB.fravalgt.delete(c.dataset.ibvalg) : IB.fravalgt.add(c.dataset.ibvalg); UI.tegn(); });
+  ind.querySelectorAll('[data-ibanl]').forEach(i => i.onchange = () => { IB.anledning[i.dataset.ibanl] = i.value.trim(); UI.tegn(); });
+  ind.querySelectorAll('[data-ibkdato]').forEach(i => i.onchange = () => { if (U.erGyldigDato(i.value)) IB.konstDato[i.dataset.ibkdato] = i.value; UI.tegn(); });
+  const n = ind.querySelector('#ib-navn'); if (n) n.onchange = () => { IB.filnavn = n.value.trim(); UI.tegn(); };
+};
+function vælgB3() {
+  return new Promise(ok => {
+    let svar = null;
+    const nu = DATA.indstilling('lønbilag_genberegning') || 'c';
+    const { el, luk } = UI.dialog(`<h2>Genberegning af lønbilaget (B3)</h2>
+      <p style="margin:0">Alle formelresultater i den officielle skabelon er gemt som 0. Hvis appen kun udfylder felterne, viser "TIL AFLÆSNING" sandsynligvis 0 i Excel og altid 0 i forhåndsvisninger som Mail og Quick Look. Formlerne ændres aldrig. Vælg, hvad appen må gøre ud over at udfylde felterne:</p>
+      <div class="gitter" style="gap:8px">${Object.entries(LØNBILAG.B3_TEKST).map(([k, t]) => `<label class="afkryds"><input type="radio" name="b3" value="${k}"${nu === k ? ' checked' : ''}> <span><b>${k.toUpperCase()}.</b> ${U.esc(t)}</span></label>`).join('')}</div>
+      <p class="lille daempet" style="margin:0">A ændrer én indstilling i projektmappen (fullCalcOnLoad). B skriver de beregnede resultater i formelcellerne. C gør begge dele. Kontrollen af den færdige fil tillader netop disse ændringer og intet andet. Valget gemmes og kan ændres under Indstillinger.</p>
+      <div class="fod"><button class="knap" data-v="nej">Annullér</button><button class="knap primaer" data-v="ja">Godkend valget</button></div>`, { vedLuk: () => ok(svar) });
+    el.querySelector('[data-v=nej]').onclick = luk;
+    el.querySelector('[data-v=ja]').onclick = () => { svar = el.querySelector('input[name=b3]:checked').value; DATA.sætIndstilling('lønbilag_genberegning', svar); luk(); };
+  });
+}
+HANDLINGER['ib-eksporter'] = async () => {
+  let b3 = DATA.indstilling('lønbilag_genberegning');
+  if (!b3) { b3 = await vælgB3(); if (!b3) return; }
+  const r = IB.sidste;
+  if (r.spans.some(s => !IB.fravalgt.has(s.nøgle) && !s.fejl.length && s.advarsler.some(a => a.includes('indberettet')))) {
+    if (!(await UI.bekræft('Genindberetning', 'Lønbilaget indeholder tillæg, der allerede er indberettet. Det kan give dobbelt udbetaling. Fortsæt?', 'Opret alligevel', 'Annullér', true))) return;
+  }
+  const før = await DATA.tilBytes(); await BACKUP.gemLokal(før.bytes, DATA.adapter?.navn, 'Før lønbilag');
+  const res = await LØNBILAG.eksportér(r, { b3, basisnavn: IB.filnavn || null });
+  IB.resultat = res; IB.fravalgt = new Set(); IB.anledning = {}; IB.konstDato = {};
+  UI.tegn();
+};
+function ibResultat() {
+  const res = IB.resultat;
+  return `<div class="kort"><h2>${res.filer.length > 1 ? res.filer.length + ' lønbilag er oprettet' : 'Lønbilaget er oprettet'}</h2>
+    ${advarselBoks(res.placering === 'download' ? `Filen er downloadet${res.filer.length > 1 ? ' som en ZIP-fil' : ''}. Find den i din downloadmappe.` : `Filen er gemt i mappen ${U.esc(res.placering)}.`, 'ok')}
+    <table style="margin-top:10px"><tbody>${res.filer.map((f, i) => `<tr><td class="mono">${U.esc(f.navn)}</td><td>${f.bilag.aflæsning.filter(a => a.antal).map(a => `${a.loenart}: ${['1046', '1047'].includes(a.loenart) ? a.antal : U.fmtTimerDec(a.antal * 60)}`).join(' · ')}</td><td class="n"><button class="knap lille" data-h="ib-hent" data-i="${i}">Download</button></td></tr>`).join('')}</tbody></table>
+    <h3>Næste skridt</h3>
+    <ol class="lille" style="margin:0;padding-left:18px;line-height:1.8"><li>Klik på <b>Klargør e-mail</b>. Dit e-mailprogram åbner med modtager, emne og tekst.</li><li>Vedhæft filen og send e-mailen selv. Appen sender ikke noget.</li><li>Kom tilbage og klik på <b>Markér som sendt</b>.</li></ol>
+    <div class="raekke" style="margin-top:12px"><a class="knap primaer" href="${LØNBILAG.mailto(res.poster)}">Klargør e-mail</a><button class="knap" data-h="ib-sendt">Markér som sendt</button><a class="knap" href="#historik">Tidligere indberetninger</a><button class="knap" data-h="ib-ny">Opret et nyt lønbilag</button></div>
+    <p class="lille daempet" style="margin:10px 0 0">At e-mailprogrammet åbner, betyder ikke, at lønbilaget er sendt. Status er "Eksporteret", indtil du markerer det som sendt.</p></div>`;
+}
+HANDLINGER['ib-hent'] = el => { const f = IB.resultat.filer[+el.dataset.i]; HENT.download(f.bytes, f.navn); };
+HANDLINGER['ib-ny'] = () => { IB.resultat = null; UI.tegn(); };
+HANDLINGER['ib-sendt'] = async () => {
+  if (!(await UI.bekræft('Markér som sendt', 'Bekræft, at du har sendt lønbilaget til lønningsbogholderiet. Tillæggene får status "Indberettet".', 'Ja, det er sendt'))) return;
+  for (const p of IB.resultat.poster) LØNBILAG.sætStatus(p.id, 'indberettet');
+  IB.resultat = null; location.hash = '#historik';
+};
+
+/* ================================================================
+   HISTORIK
+   ================================================================ */
+const HIST = { søg: '' };
+SKÆRM.historik = () => {
+  const alle = DATA.aktive('Indberetninger').slice().sort((a, b) => String(b.eksporteret).localeCompare(String(a.eksporteret)));
+  const q = HIST.søg.toLowerCase();
+  const vist = alle.filter(r => !q || [r.filnavn, r.id, r.periode_fra, r.periode_til, r.status].some(v => v && String(v).toLowerCase().includes(q)));
+  const det = id => DATA.tabeller.Indberetningsdetaljer.filter(d => d.eksport_id === id);
+  const ST = { eksporteret: ['Eksporteret – ikke sendt', 'm-gul'], indberettet: ['Indberettet', 'm-blaa'], afregnet: ['Afregnet', 'm-ok'], annulleret: ['Annulleret', 'm-graa'] };
+  return `<div class="kort"><h2>Tidligere indberetninger<a class="hoejre" href="#indberetning">Opret lønbilag</a></h2>
+    <div class="felt" style="max-width:360px;margin-bottom:12px"><label for="h-søg">Søg</label><input id="h-søg" type="search" value="${U.esc(HIST.søg)}" placeholder="Filnavn, periode, status …"></div>
+    ${vist.length ? `<div class="tabelboks"><table><thead><tr><th>Eksporteret</th><th>Fil</th><th>Periode</th><th>Lønarter</th><th>Status</th><th></th></tr></thead><tbody>${vist.map(r => {
+      const d = det(r.id);
+      const aflæs = d.filter(x => String(x.celle).startsWith('aflæsning')).map(x => `${x.loenart}: ${['1046', '1047'].includes(x.loenart) ? x.antal : U.fmtTimerDec(x.antal * 60)}`).join(' · ');
+      const korr = DATA.aktive('Genetillæg').filter(g => g.eksport_id === r.id && String(g.advarsler || '').match(/kan_kraeve_korrektion|slettet_registrering/)).length;
+      const [st, kl] = ST[r.status] || [r.status, 'm-graa'];
+      return `<tr><td style="white-space:nowrap">${U.esc(U.fmtTidspunkt(r.eksporteret))}<div class="lille daempet mono">${U.esc(r.id.slice(-8))}</div></td>
+        <td class="mono" style="font-size:12px">${U.esc(r.filnavn)}${r.bilag_nr > 1 ? '' : ''}<div class="lille daempet">${U.esc(r.fil_placering === 'download' ? 'Downloadet' : 'Mappe: ' + (r.fil_placering || ''))} · skabelon ${U.esc(r.skabelon_version || '')}</div></td>
+        <td style="white-space:nowrap">${r.periode_fra ? U.fmtDato(r.periode_fra, 'tal') : 'Alle'}${r.periode_til ? '–' + U.fmtDato(r.periode_til, 'tal') : ''}</td>
+        <td class="lille">${aflæs || '–'}</td>
+        <td><span class="maerke ${kl}">${st}</span>${r.indberettet ? `<div class="lille daempet">sendt ${U.esc(U.fmtTidspunkt(r.indberettet))}</div>` : ''}${r.afregnet ? `<div class="lille daempet">afregnet ${U.esc(U.fmtTidspunkt(r.afregnet))}</div>` : ''}${korr ? `<div class="lille" style="color:var(--gul)">${korr} tillæg kan kræve korrektion</div>` : ''}${r.bemaerkning && !/^Genberegning: [abcd]$/.test(r.bemaerkning) ? `<div class="lille daempet">${U.esc(r.bemaerkning.replace(/Genberegning: [abcd]\s*/, ''))}</div>` : ''}</td>
+        <td class="n" style="white-space:nowrap"><button class="knap lille" data-h="h-hent" data-id="${r.id}">Download</button>
+          ${r.status === 'eksporteret' ? `<a class="knap lille" href="${LØNBILAG.mailto([r])}">E-mail</a> <button class="knap lille" data-h="h-status" data-v="indberettet" data-id="${r.id}">Markér sendt</button> <button class="knap lille fare" data-h="h-status" data-v="annulleret" data-id="${r.id}">Annullér</button>` : ''}
+          ${r.status === 'indberettet' ? `<button class="knap lille" data-h="h-status" data-v="afregnet" data-id="${r.id}">Markér afregnet</button>` : ''}
+          ${r.status !== 'annulleret' ? `<button class="knap lille" data-h="h-korr" data-id="${r.id}">Korrektion</button>` : ''}</td></tr>`;
+    }).join('')}</tbody></table></div>` : tom('Ingen indberetninger endnu.')}
+    <p class="lille daempet" style="margin:10px 0 0">Tidligere lønbilag er historiske øjebliksbilleder og ændres ikke, når arbejdstiden rettes bagefter. "Download" henter filen fra indberetningsmappen, hvis den findes der, og ellers genskabes den fra øjebliksbilledet og markeres som genskabt.</p></div>`;
+};
+SKÆRM.efter_historik = () => { const s = document.getElementById('h-søg'); if (s) s.oninput = U.debounce(() => { HIST.søg = s.value; UI.tegn(); document.getElementById('h-søg')?.focus(); }, 300); };
+HANDLINGER['h-hent'] = async el => {
+  const rec = DATA.find('Indberetninger', el.dataset.id);
+  const mappe = await IDB.hent('indberetningsMappe').catch(() => null);
+  if (mappe && rec.fil_placering && rec.fil_placering !== 'download') {
+    try {
+      const år = await mappe.getDirectoryHandle(rec.fil_placering.split('/').pop());
+      const f = await (await år.getFileHandle(rec.filnavn)).getFile();
+      return HENT.download(new Uint8Array(await f.arrayBuffer()), rec.filnavn);
+    } catch (e) { UI.besked('Den oprindelige fil findes ikke længere i indberetningsmappen. Lønbilaget genskabes fra øjebliksbilledet.', 'advarsel'); }
+  }
+  const g = await LØNBILAG.genskab(rec.id);
+  if (!rec.genskabt) DATA.ret('Indberetninger', rec.id, { genskabt: true });
+  HENT.download(g.bytes, g.navn);
+};
+HANDLINGER['h-status'] = async el => {
+  const v = el.dataset.v;
+  const tekst = { indberettet: ['Markér som sendt', 'Bekræft, at lønbilaget er sendt til lønningsbogholderiet.', 'Ja, det er sendt'], afregnet: ['Markér som afregnet', 'Bekræft, at tillæggene fremgår af din lønseddel.', 'Markér afregnet'], annulleret: ['Annullér eksport', 'Eksporten annulleres, og tillæggene bliver klar til et nyt lønbilag. Gør det kun, hvis filen ikke er sendt.', 'Annullér eksporten'] }[v];
+  if (!(await UI.bekræft(tekst[0], tekst[1], tekst[2], 'Fortryd', v === 'annulleret'))) return;
+  LØNBILAG.sætStatus(el.dataset.id, v);
+};
+HANDLINGER['h-korr'] = async el => {
+  const rec = DATA.find('Indberetninger', el.dataset.id);
+  const v = await UI.spørg('Registrér korrektion', 'Beskriv korrektionen (fx sendt rettet bilag eller aftalt med lønningsbogholderiet)');
+  if (!v || !v.trim()) return;
+  DATA.ret('Indberetninger', rec.id, { bemaerkning: [rec.bemaerkning, `Korrektion ${U.fmtDato(TID.idag(), 'tal')}: ${v.trim()}`].filter(Boolean).join('\n') });
+};
+
+/* Indstillinger: genberegning og indberetningsmappe */
+const indstillingerFase3 = SKÆRM.indstillinger, efterIndstillingerFase3 = SKÆRM.efter_indstillinger;
+SKÆRM.indstillinger = () => {
+  const b3 = DATA.indstilling('lønbilag_genberegning');
+  const kort = `<div class="kort" id="loenbilag"><h2>Lønbilag</h2>
+    <div class="felt" style="max-width:640px"><span class="lbl">Genberegning af lønbilagets resultater (B3)</span>
+      ${Object.entries(LØNBILAG.B3_TEKST).map(([k, t]) => `<label class="afkryds"><input type="radio" name="b3-ind" value="${k}"${b3 === k ? ' checked' : ''}> ${k.toUpperCase()}. ${U.esc(t)}</label>`).join('')}
+      ${b3 ? '' : '<div class="hjaelp" style="color:var(--gul)">Ikke valgt. Du bliver spurgt ved første eksport.</div>'}</div>
+    <div class="raekke" style="margin-top:10px">${HENT.understøtterMappe() ? `<button class="knap" data-h="ib-mappe">Vælg indberetningsmappe</button><span class="lille daempet" id="ib-mappe-navn">Lønbilag downloades, indtil der er valgt en mappe.</span>` : '<span class="lille daempet">Lønbilag gemmes som download i denne browser.</span>'}</div>
+    <p class="lille daempet" style="margin:10px 0 0">Skabelon: ${U.esc(SKABELON.VERSION)} · SHA-256 <span class="mono">${SKABELON.HASH.slice(0, 12)}…</span> · indlejret i appen. En ny skabelonversion kræver en opdatering af appen, så kortlægningen kan kontrolleres først.</p></div>`;
+  const sub = location.hash.split('/')[1] || '';
+  return sub ? indstillingerFase3() : indstillingerFase3() + kort;
+};
+SKÆRM.efter_indstillinger = async () => {
+  document.querySelectorAll('input[name=b3-ind]').forEach(r => r.onchange = () => DATA.sætIndstilling('lønbilag_genberegning', r.value));
+  const m = await IDB.hent('indberetningsMappe').catch(() => null);
+  const n = document.getElementById('ib-mappe-navn'); if (n && m) n.textContent = 'Lønbilag gemmes i ' + m.name + '/<år>/';
+  await efterIndstillingerFase3();
+};
+HANDLINGER['ib-mappe'] = async () => { const h = await window.showDirectoryPicker({ mode: 'readwrite' }); await IDB.sæt('indberetningsMappe', h); UI.besked('Lønbilag gemmes nu i mappen ' + h.name + ' (i en undermappe pr. år).', 'ok'); UI.tegn(); };
+
+/* Menu og overblik */
+SIDER.splice(SIDER.findIndex(s => s.id === 'import'), 0, { id: 'indberetning', navn: 'Indberetning', ikon: 'fil' }, { id: 'historik', navn: 'Historik', ikon: 'historik' });
+IKON.historik = '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 8v4l3 2"/>';
+const overblikFase3 = SKÆRM.overblik;
+SKÆRM.overblik = () => {
+  let html = overblikFase3().replace('<p class="lille daempet" style="margin:0">Lønbilag oprettes i fase 4.</p>', '');
+  const ikkeSendt = DATA.aktive('Indberetninger').filter(r => r.status === 'eksporteret');
+  const klar = DATA.aktive('Genetillæg').filter(r => r.status === 'klar').length + DATA.aktive('Konstitution').filter(k => KONST.status(k) === 'klar' && !k.eksport_id).length;
+  const knap = `<a class="knap stor" href="#indberetning">${ikon('fil')}Opret lønbilag${klar ? ` (${klar} klar)` : ''}</a>`;
+  html = html.replace('<button class="knap stor" data-h="ny-registrering">Registrér arbejdstid</button>', '<button class="knap stor" data-h="ny-registrering">Registrér arbejdstid</button>' + knap);
+  if (ikkeSendt.length) {
+    const a = advarselBoks(`${ikkeSendt.length} lønbilag er eksporteret, men ikke markeret som sendt. <a href="#historik">Se historik</a>.`, 'blaa');
+    if (html.includes('<h2>Advarsler</h2><div class="gitter" style="gap:8px">')) html = html.replace('<h2>Advarsler</h2><div class="gitter" style="gap:8px">', '<h2>Advarsler</h2><div class="gitter" style="gap:8px">' + a);
+    else html = html.replace('<div class="kort"><h2>Seneste registreringer', `<div class="kort"><h2>Advarsler</h2><div class="gitter" style="gap:8px">${a}</div></div><div class="kort"><h2>Seneste registreringer`);
+  }
+  return html;
+};
+const mobilmenuFase3 = HANDLINGER.mobilmenu;
+HANDLINGER.mobilmenu = () => { mobilmenuFase3(); const g = document.querySelector('.dialog .gitter'); if (g) g.insertAdjacentHTML('afterbegin', `<a class="knap stor" href="#indberetning">${ikon('fil')}Opret lønbilag</a><a class="knap stor" href="#historik">${ikon('historik')}Historik</a>`); };
 
 /* ================================================================
    OPSTART

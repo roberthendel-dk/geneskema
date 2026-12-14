@@ -2,7 +2,7 @@
 
 Personlig webapp til arbejdstidsregistrering, timebalance, genetillæg og konstitutionstillæg. Appen udfylder den officielle lønbilagsskabelon `Genetillaeg-skabelon.xlsx` uden at ændre dens form eller funktion. Alle data ligger i én Excel-fil, `Arbejdstid.xlsx`, lokalt eller i en Dropbox-mappe.
 
-**Status: fase 3 (tillæg) er færdig.** Fase 4 (lønbilag i den officielle Excel-skabelon) er næste.
+**Status: fase 4 (lønbilag) er færdig.** Fase 5 (gennemgang, robusthed og afsluttende test) er næste.
 
 Appen ligger på https://roberthendel-dk.github.io/geneskema/ (brug Chrome eller Edge for at gemme direkte i filen).
 
@@ -24,6 +24,9 @@ Appen ligger på https://roberthendel-dk.github.io/geneskema/ (brug Chrome eller
 - Beregne genetillæg automatisk (1030, 1031, 1032, 1033) ud fra versionerede regler, du selv godkender: hverdagsintervaller fra lønbilagsskabelonen, weekendens grænser, morgentimer, helligdage, afrunding og frist.
 - Vise genetillæg med status, frister i farver, estimerede beløb (hvis du angiver satser) og helligdage som særskilt kategori. Du kan korrigere eller fravælge et tillæg og tilføje et manuelt. Den beregnede værdi bevares altid.
 - Registrere konstitutionsperioder med forslag fra markerede dage og foreslået lønart (1046/1047). Antallet godkender du selv.
+- Oprette lønbilag i den officielle skabelon med forhåndsvisning af rækker, aflæsningsområde, kontrolliste og filnavn. Rækker, som skabelonens formler ikke kan regne korrekt (fx morgenvagter og minuttal uden for kvarterer), blokeres med forklaring. Over 16 hverdags- eller 10 weekendrækker deles i flere bilag.
+- Kontrollere den færdige fil del for del mod originalen, før den gemmes, og gemme den i en valgt indberetningsmappe (med undermappe pr. år) eller som download.
+- Føre historik over lønbilag med status (eksporteret, indberettet, afregnet, annulleret), korrektionsnoter, ny download eller genskabelse fra øjebliksbillede og en klargjort e-mail til lønningsbogholderiet. Appen sender aldrig selv.
 - Importere Excel- (.xlsx) og CSV-filer fra andre systemer med forhåndsvisning, dubletkontrol, importprofiler, backup før import og mulighed for at fortryde. Ugesummer (start- og slutdato med samlet arbejdstid) bliver periodesummer, der tæller i uge- og timebalancen uden at fordele timerne på dage.
 
 ## Kom i gang
@@ -62,10 +65,13 @@ Brug Chrome eller Edge på en computer for at gemme direkte i filen. Safari og F
 - Appen kan ikke se ændringer fra en anden computer, som Dropbox endnu ikke har synkroniseret. Brug én computer ad gangen.
 - Formatering i ark, som brugeren selv har tilføjet i Excel, går tabt ved næste gem. Indhold og formler bevares.
 - Browserens kopier (ikke-gemte ændringer og backups) forsvinder, hvis browserdata slettes. Tag backup til en mappe.
+- Skabelonens formler regner forkert ved slut præcis kl. 18.00, slut efter 06.59 næste dag, start mellem 00 og 06 og weekendvagter på 24 timer. Sådanne rækker blokeres i lønbilaget og skal indberettes på anden vis.
+- Manuelt tilføjede og korrigerede tillæg (andet antal end beregnet) kan ikke skrives i skabelonen, som regner ud fra tidspunkter. Ret i stedet arbejdstiden.
 - Periodesummer (fx importerede ugesummer) tælles på periodens første dag. Uge- og timebalancen er korrekt, men måneds- og dagstal er kun omtrentlige for uger, der krydser et månedsskifte. Periodesummer giver ikke genetillæg, fordi tidspunkterne mangler.
 
 ## Versionshistorik
 
+- 15.12.2026 – Fase 4: lønbilag i den officielle skabelon (indlejret og kontrolleret med SHA-256), valg af genberegning (B3), opdeling i flere bilag, filkontrol, indberetningsmappe, historik, statusforløb og e-mailudkast. 114 automatiske tests, og eksporterede bilag er genberegnet i LibreOffice med samme resultat som appen.
 - 14.12.2026 – Fase 3: beregningsmotor, genetillægsregler, genetillægsoversigt, korrektioner, satser og konstitutionsmodul. 99 automatiske tests.
 - 14.12.2026 – Fase 2: normtid, timebalance, fravær, helligdagskalender, kalender, dagsnoter og CSV- og Excel-import med periodesummer. 78 automatiske tests.
 - 14.12.2026 – Fase 1: grundfunktioner, arbejdstidsfil, automatisk lagring, konflikthåndtering, backup, registrering, start/stop og oversigt. 46 automatiske tests.
