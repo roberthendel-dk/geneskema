@@ -4859,7 +4859,7 @@ const DROPBOX = GS.DROPBOX = (() => {
       throw Object.assign(new Error(s.startsWith('path/not_found') || s.includes('not_found') ? 'Filen findes ikke på Dropbox.' : 'Dropbox: ' + s), { konflikt: s.includes('conflict'), ikkeFundet: s.includes('not_found'), summary: s });
     }
     if (r.status === 429) throw Object.assign(new Error('Dropbox beder appen vente lidt. Prøv igen om et øjeblik.'), { kode: 'travl' });
-    if (!r.ok) throw new Error('Dropbox svarede med fejl ' + r.status);
+    if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error('Dropbox svarede med fejl ' + r.status + (t ? ': ' + t.slice(0, 300) : '')); }
     return r;
   }
   async function rpc(ep, args) {
@@ -4968,22 +4968,32 @@ function dbxAppKeyDialog() {
       <ol class="lille" style="margin:0;padding-left:18px;line-height:1.7">
         <li>Gå til dropbox.com/developers/apps og vælg <b>Create app</b>.</li>
         <li>Vælg <b>Scoped access</b> og <b>App folder</b>, og giv appen et navn, fx "Arbejdstid RH".</li>
-        <li>Under <b>Permissions</b>: slå <b>files.content.read</b> og <b>files.content.write</b> til, og klik <b>Submit</b>.</li>
+        <li>Under <b>Permissions</b>: slå <b>files.metadata.read</b>, <b>files.content.read</b> og <b>files.content.write</b> til, og klik <b>Submit</b>.</li>
         <li>Under <b>Settings → OAuth 2 → Redirect URIs</b>: tilføj <span class="mono" style="word-break:break-all">${U.esc(location.origin + location.pathname)}</span></li>
         <li>Kopiér <b>App key</b> og indsæt den herunder. App secret skal ikke bruges.</li>
       </ol>
-      <div class="felt"><label for="dbx-key">App key</label><input id="dbx-key" autocomplete="off" spellcheck="false"></div>
+      <div class="felt"><label for="dbx-key">App key</label><input id="dbx-key" autocomplete="off" spellcheck="false" value="${U.esc(DROPBOX.appKey() || '')}"><div class="hjaelp" id="dbx-key-fejl"></div></div>
       <label class="afkryds"><input type="checkbox" id="dbx-husk" checked> Husk login på denne enhed</label>
       <div class="fod"><button class="knap" data-v="nej">Annullér</button><button class="knap primaer" data-v="ja">Log ind på Dropbox</button></div>`, { vedLuk: () => ok(svar) });
     el.querySelector('[data-v=nej]').onclick = luk;
-    el.querySelector('[data-v=ja]').onclick = () => { const k = el.querySelector('#dbx-key').value.trim(); if (!/^[a-z0-9]{8,32}$/i.test(k)) { el.querySelector('#dbx-key').setAttribute('aria-invalid', 'true'); return; } DROPBOX.sætAppKey(k); svar = { husk: el.querySelector('#dbx-husk').checked }; luk(); };
+    el.querySelector('[data-v=ja]').onclick = () => {
+      const k = el.querySelector('#dbx-key').value.replace(/\s+/g, '');
+      if (!/^[a-z0-9]{8,40}$/i.test(k)) { el.querySelector('#dbx-key').setAttribute('aria-invalid', 'true'); el.querySelector('#dbx-key-fejl').innerHTML = '<span style="color:var(--roed)">' + (k ? 'Det ligner ikke en app key. Den består af 15 bogstaver og tal og står under Settings i din Dropbox-app (ikke App secret).' : 'Indsæt din app key.') + '</span>'; el.querySelector('#dbx-key').focus(); return; }
+      DROPBOX.sætAppKey(k); svar = { husk: el.querySelector('#dbx-husk').checked }; luk();
+    };
   });
+}
+async function dbxLogin(husk) {
+  if (!window.isSecureContext || !crypto?.subtle) throw new Error('Login på Dropbox kræver, at appen åbnes via https (fx https://roberthendel-dk.github.io/geneskema/).');
+  if (DATA.aendret) await GEM.gem();
+  UI.besked('Du sendes videre til Dropbox …', 'info');
+  await DROPBOX.login(husk);
 }
 HANDLINGER['dbx-aabn'] = async () => {
   if (!(await DROPBOX.loggetInd())) {
-    if (!DROPBOX.appKey()) { const s = await dbxAppKeyDialog(); if (!s) return; return DROPBOX.login(s.husk); }
-    const husk = await UI.bekræft('Log ind på Dropbox', 'Du sendes til Dropbox for at give appen adgang til dens egen mappe og kommer derefter tilbage hertil. Skal login huskes på denne enhed?', 'Ja, husk login', 'Kun denne gang');
-    return DROPBOX.login(!!husk);
+    // Altid dialogen, så app key kan ses og rettes, før der logges ind
+    const s = await dbxAppKeyDialog(); if (!s) return;
+    return dbxLogin(s.husk);
   }
   await dbxVælgFil();
 };
@@ -4991,7 +5001,16 @@ HANDLINGER['dbx-seneste'] = async () => { try { await DBXFIL.åbn(DROPBOX.sidste
 async function dbxVælgFil() {
   let filer;
   try { filer = (await DROPBOX.liste('', true)).filter(f => f['.tag'] === 'file' && /\.xlsx$/i.test(f.name) && !/^\/(indberetninger|backup|skabeloner)\//i.test(f.path_lower)); }
-  catch (e) { return UI.besked(e.message, 'fejl'); }
+  catch (e) {
+    const { el: f, luk: fl } = UI.dialog(`<h2>Dropbox svarer ikke som forventet</h2>
+      <p style="margin:0">${U.esc(e.message)}</p>
+      <p class="lille daempet" style="margin:0">Det skyldes oftest, at Dropbox-appen mangler tilladelserne <b>files.metadata.read</b>, <b>files.content.read</b> og <b>files.content.write</b> (Permissions → Submit), eller at login er udløbet. Har du ændret tilladelserne, skal du logge ind igen.</p>
+      <div class="fod"><button class="knap" data-v="nej">Luk</button><button class="knap" data-v="glem">Ret app key</button><button class="knap primaer" data-v="ja">Log ind igen</button></div>`);
+    f.querySelector('[data-v=nej]').onclick = fl;
+    f.querySelector('[data-v=ja]').onclick = async () => { fl(); await DROPBOX.logUd(); await dbxLogin(true); };
+    f.querySelector('[data-v=glem]').onclick = async () => { fl(); await DROPBOX.logUd(); const s = await dbxAppKeyDialog(); if (s) await dbxLogin(s.husk); };
+    return;
+  }
   const { el, luk } = UI.dialog(`<h2>Vælg arbejdstidsfil på Dropbox</h2>
     ${filer.length ? `<div class="gitter" style="gap:6px">${filer.map(f => `<button class="knap" style="justify-content:space-between" data-sti="${U.esc(f.path_display)}"><span>${U.esc(f.path_display)}</span><span class="lille daempet">${DROPBOX.erKonfliktkopi(f.name) ? '<span class="maerke m-gul">konfliktkopi</span> ' : ''}${U.esc(U.fmtTidspunkt(f.server_modified))}</span></button>`).join('')}</div>` : '<p class="daempet" style="margin:0">Der er ingen Excel-filer i appens mappe på Dropbox endnu.</p>'}
     <h3 style="margin:6px 0 0">Opret ny arbejdstidsfil på Dropbox</h3>

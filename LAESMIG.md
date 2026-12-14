@@ -70,7 +70,7 @@ Brug Chrome eller Edge på en computer for at gemme direkte i filen. Safari og F
 Ligger arbejdstidsfilen i den lokale Dropbox-mappe på en computer med Chrome eller Edge, er der intet at sætte op. Direkte integration kræver en gratis Dropbox-app:
 
 1. Gå til dropbox.com/developers/apps og vælg Create app → Scoped access → App folder.
-2. Under Permissions: slå `files.content.read` og `files.content.write` til.
+2. Under Permissions: slå `files.metadata.read`, `files.content.read` og `files.content.write` til, og klik Submit.
 3. Under Settings → OAuth 2 → Redirect URIs: tilføj `https://roberthendel-dk.github.io/geneskema/`.
 4. Kopiér App key ind i appen (Log ind på Dropbox). App secret bruges ikke.
 

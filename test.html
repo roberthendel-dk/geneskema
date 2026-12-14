@@ -978,6 +978,106 @@ function definer(W) {
     const m = await (await fetch('manifest.webmanifest')).json(); ens(m.lang, 'da'); sand(m.icons.length >= 3);
     for (const f of ['sw.js', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png']) ens((await fetch(f)).status, 200, f);
   });
+
+  /* ---------------- FASE 6: resten af §46 ---------------- */
+  g('§46 Helligdage');
+  t('Enkelte helligdage i flere år', () => {
+    const navn = (d) => { const h = HELLIG.forDato(d); return h ? h.type + ':' + h.navn : null; };
+    ens(['2026-01-01', '2026-12-25', '2026-12-26', '2026-04-02', '2026-04-03', '2026-04-05', '2026-04-06'].map(d => HELLIG.forDato(d)?.type), Array(7).fill('helligdag'));
+    ens(HELLIG.forDato('2026-12-24')?.type, 'saerlig', 'juleaftensdag er særlig dag');
+    ens(['2025-04-20', '2027-03-28', '2030-04-21', '2038-04-25'].map(d => HELLIG.forDato(d)?.type), Array(4).fill('helligdag'), 'påskedag i forskellige år');
+    ens(HELLIG.forDato('2023-05-05')?.type, 'helligdag'); ens(HELLIG.forDato('2024-04-26')?.type, 'saerlig', 'store bededag afskaffet fra 2024');
+    sand(navn('2027-12-25').includes('helligdag'), 'juledag 2027 er en lørdag og stadig helligdag');
+  });
+  t('Helligdag i weekenden giver weekendtillæg én gang', async () => {
+    await medRegler();
+    const b = GENE.beregn(arb('2027-12-25', '10:00', '14:00')); ens(b.min, { '1033': 240 }); ens(b.helligMin, 240);
+  });
+  t('Helligdage efter særskilt regel og "ingen tillæg"', async () => {
+    await medRegler({ helligdage: { _helligdage: 'saerskilt' } }); ens(gb('2026-12-25', '10:00', '12:00'), { 'H': 120 });
+    await medRegler({ helligdage: { _helligdage: 'weekend', juledag: 'ingen' } }); ens(gb('2026-12-25', '10:00', '12:00'), {}); ens(gb('2026-12-26', '10:00', '12:00'), { '1033': 120 });
+    // H blokeres i lønbilaget
+    profil(); DATA.opret('Arbejdstid', arb('2026-12-25', '10:00', '12:00')); REGLER.gem(STD({ helligdage: { _helligdage: 'saerskilt' } }), '2000-01-01'); GENE.synk();
+    sand(LØNBILAG.byg().blokeret.some(x => x.tekst.includes('særskilt')));
+  });
+  t('Brugerdefineret helligdag og forskellige normtidsregler', async () => {
+    await medRegler();
+    NORM.sætRegel('2026-01-01', { 1: 444, 2: 444, 3: 444, 4: 444, 5: 444, 6: 0, 7: 0 });
+    DATA.opret('Helligdage', { dato: '2026-06-12', dagstype: 'helligdag', navn: 'Lokal fridag' });
+    ens(HELLIG.forDato('2026-06-12')?.navn, 'Lokal fridag'); ens(gb('2026-06-12', '10:00', '12:00'), { '1033': 120 });
+    ens(NORM.dag('2026-06-12').norm, 444, 'normtid ikke valgt → normal');
+    DATA.sætIndstilling('helligdag_normtid', JSON.stringify({ _helligdage: 'nul' })); ens(NORM.dag('2026-06-12').norm, 0);
+    await ventGemt();
+  });
+
+  g('§46 Konstitution');
+  t('3, 4 og 5 dage, afbrudt periode og periode hen over månedsskifte', async () => {
+    await medRegler();
+    NORM.sætRegel('2026-01-01', { 1: 444, 2: 444, 3: 444, 4: 444, 5: 444, 6: 0, 7: 0 });
+    const k = ds => ds.forEach(d => DATA.opret('Arbejdstid', arb(d, '09:00', '17:00', { konstitution: true })));
+    k(['2026-11-02', '2026-11-03', '2026-11-04']);                                  // 3 dage
+    k(['2026-11-09', '2026-11-11', '2026-11-12', '2026-11-13']);                    // 4 dage, afbrudt
+    k(['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20']);      // 5 dage
+    k(['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03']);                    // over månedsskifte
+    const f = KONST.forslag();
+    ens(f.map(x => [x.start_dato, x.slut_dato, x.antal_dage, x.foreslaaet_loenart]), [['2026-11-02', '2026-11-04', 3, '1046'], ['2026-11-09', '2026-11-13', 4, '1046'], ['2026-11-16', '2026-11-20', 5, '1047'], ['2026-11-30', '2026-12-03', 4, '1046']]);
+    ens(f.filter(x => x.start_dato.startsWith('2026-11')).length, 4, 'flere perioder i samme måned');
+  });
+  t('Manuelt valgte enheder, flere perioder og tidligere indberettede i lønbilaget', async () => {
+    await medTillæg([]);
+    const kp = (s, e, la, n, st = 'klar') => DATA.opret('Konstitution', { start_dato: s, slut_dato: e, dage: s, antal_dage: n, loenart: la, antal_enheder: n, godkendt: TID.nuISO(), status: st });
+    kp('2026-11-02', '2026-11-04', '1046', 3); kp('2026-11-16', '2026-11-20', '1047', 2 /* manuelt valgt */); kp('2026-11-23', '2026-11-25', '1046', 3); kp('2026-10-05', '2026-10-07', '1046', 3, 'indberettet');
+    let r = LØNBILAG.byg();
+    ens(r.bilag.length, 2, 'to 1046-perioder giver to bilag');
+    ens([r.bilag[0].celler.G63, r.bilag[0].celler.G64, r.bilag[1].celler.G63, r.bilag[1].celler.G64], [3, 2, 3, undefined]);
+    ens(r.konst.some(k => k.periode[0] === '2026-10-05'), false, 'indberettet kommer ikke med');
+    r = LØNBILAG.byg({ medIndberettede: true }); sand(r.konst.some(k => k.periode[0] === '2026-10-05'));
+  });
+
+  g('§46 Import af allerede indberettede registreringer');
+  t('Dublet af en indberettet registrering ændrer den ikke', async () => {
+    const { IMPORT } = W.GS;
+    await medTillæg([['2026-12-14', '12:00', '21:30']]);
+    const d = stilleDownload(); try { await LØNBILAG.eksportér(LØNBILAG.byg(), { b3: 'c' }); } finally { d.slut(); }
+    LØNBILAG.sætStatus(DATA.aktive('Indberetninger')[0].id, 'indberettet');
+    const csv = new TextEncoder().encode('Dato;Start;Slut;Anledning\n14-12-2026;12:00;21:30;Møde\n');
+    const tl = await IMPORT.læsBytes(csv, 'x.csv');
+    ens(IMPORT.byg(tl).rækker.map(x => x.status), ['dublet']);
+    await IMPORT.udfør(tl);
+    ens(DATA.aktive('Arbejdstid').length, 1); sand(DATA.aktive('Genetillæg').every(g => g.status === 'indberettet'));
+    await ventGemt();
+  });
+
+  g('§46 Excel-eksport');
+  const delAf = async (bytes, tag) => { const ark = await W.GS.ZIP.læs(bytes); const xml = new TextDecoder().decode(ark['xl/worksheets/sheet1.xml']); const m = xml.match(new RegExp(`<${tag}[ >/][\\s\\S]*?(</${tag}>|/>)`)); return m ? m[0] : null; };
+  t('Formler, arkbeskyttelse, datavalidering, flettede celler og udskriftslayout bevares', async () => {
+    const org = SKABELON.bytes();
+    const by = await SKABELON.udfyld({ B1: 'Ærlig Østergård Ålund', B2: 1234, A13: 46370, B13: 'Møde om fjernvarme i Næstved – "særlige" forhold & æøå'.repeat(3), C13: 18, D13: 0, E13: 20, F13: 0 }, 'c');
+    for (const tag of ['sheetProtection', 'dataValidations', 'mergeCells', 'pageMargins', 'pageSetup', 'headerFooter', 'cols']) ens(await delAf(by, tag), await delAf(org, tag), tag);
+    const xml = new TextDecoder().decode((await W.GS.ZIP.læs(by))['xl/worksheets/sheet1.xml']), oxml = new TextDecoder().decode((await W.GS.ZIP.læs(org))['xl/worksheets/sheet1.xml']);
+    ens((xml.match(/<f[ >]/g) || []).length, (oxml.match(/<f[ >]/g) || []).length, 'samme antal formler');
+    sand(xml.includes('Ærlig Østergård Ålund') && xml.includes('&amp; æøå'), 'danske tegn og specialtegn');
+    const wb = new TextDecoder().decode((await W.GS.ZIP.læs(by))['xl/workbook.xml']); sand(wb.includes('_xlnm.Print_Area'));
+  });
+  t('Kun medarbejderoplysninger', async () => { const c = { B1: 'Test', B2: 1234 }; const v = await SKABELON.valider(await SKABELON.udfyld(c, 'c'), c, 'c'); sand(v.ok, v.fejl.join()); ens(SKABELON.simulér(c).aflæsning.every(a => !a.antal), true); });
+  t('Ét weekendtillæg, helligdag efter regel, konstitution alene og alle typer samtidigt', async () => {
+    await medTillæg([['2026-12-12', '10:00', '14:00']]); ens(LØNBILAG.byg().bilag[0].aflæsning.map(a => a.antal), [0, 0, 0, 4, 0, 0]);
+    await medTillæg([['2026-12-25', '10:00', '13:00']]); ens(LØNBILAG.byg().bilag[0].weekend.length, 1, 'juledag som weekend');
+    await medTillæg([]); DATA.opret('Konstitution', { start_dato: '2026-12-07', slut_dato: '2026-12-11', dage: '2026-12-07', antal_dage: 5, loenart: '1047', antal_enheder: 5, godkendt: TID.nuISO(), status: 'klar' });
+    ens(LØNBILAG.byg().bilag[0].aflæsning.map(a => a.antal), [0, 0, 0, 0, 0, 5]);
+    DATA.opret('Konstitution', { start_dato: '2026-12-14', slut_dato: '2026-12-16', dage: '2026-12-14', antal_dage: 3, loenart: '1046', antal_enheder: 3, godkendt: TID.nuISO(), status: 'klar' });
+    DATA.opret('Arbejdstid', arb('2026-12-14', '12:00', '21:30')); DATA.opret('Arbejdstid', arb('2026-12-13', '10:00', '12:00')); GENE.synk();
+    ens(LØNBILAG.byg().bilag[0].aflæsning.map(a => a.antal), [1, 1, 1.5, 2, 3, 5]);
+  });
+  t('16 hverdage giver ét bilag, 10 weekendrækker ét, 11 weekendrækker to', async () => {
+    const hv = []; for (let d = '2026-11-02'; hv.length < 16; d = U.datoPlus(d, 1)) if (U.ugedag(d) <= 5) hv.push(d);
+    await medTillæg(hv.map(d => [d, '17:00', '19:00'])); ens(LØNBILAG.byg().bilag.map(b => b.hverdag.length), [16]);
+    const we = []; for (let d = '2026-09-05'; we.length < 11; d = U.datoPlus(d, 1)) if (U.ugedag(d) >= 6) we.push(d);
+    await medTillæg(we.slice(0, 10).map(d => [d, '10:00', '12:00'])); ens(LØNBILAG.byg().bilag.map(b => b.weekend.length), [10]);
+    await medTillæg(we.map(d => [d, '10:00', '12:00'])); const r = LØNBILAG.byg(); ens(r.bilag.map(b => b.weekend.length), [10, 1]);
+    const d = stilleDownload(); try { const res = await LØNBILAG.eksportér(r, { b3: 'c' }); ens(d.filer.length, 1, 'flere bilag i samme eksport downloades som ZIP'); ens(res.filer.map(f => f.navn.slice(-8)), ['_01.xlsx', '_02.xlsx']); } finally { d.slut(); }
+    await ventGemt();
+  });
 }
 
 async function kør() {
