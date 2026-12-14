@@ -4,7 +4,7 @@
 
 ### Automatiske tests (`test.html`)
 
-Kørt i Chrome (headless) mod `index.html`: **72 bestået, 0 ikke bestået** (46 fra fase 1 og 26 nye).
+Kørt i Chrome (headless) mod `index.html`: **78 bestået, 0 ikke bestået** (46 fra fase 1 og 32 nye).
 
 | Gruppe | Tests | Resultat |
 |---|---:|---|
@@ -13,7 +13,13 @@ Kørt i Chrome (headless) mod `index.html`: **72 bestået, 0 ikke bestået** (46
 | CSV-parser (separator, citationstegn og linjeskift, UTF-8 med BOM, Windows-1252, danske og engelske kolonnenavne, datoformater og tvetydighed, varighedsformater) | 6 | Bestået |
 | CSV-import (status pr. række, import og genimport som dubletter, opdatering af dublet, fravær og kun varighed, overlap, tvetydige datoer kræver bekræftelse, fortrydelse med ændrede rækker, backup før import) | 8 | Bestået |
 
-CSV-testfilerne ligger i `tests/csv/`.
+| Excel-import (talformater for dato, klokkeslæt og varighed, titelrækker og flere ark, profil og dubletter, dato og tid i samme celle, ugesummer som periodesummer, afvisning af arbejdstidsfilen og .xls) | 6 | Bestået |
+
+Testfilerne ligger i `tests/csv/` og `tests/xlsx/`.
+
+### Brugerens egen Excel-fil
+
+`Arbejdstidskladder-Historik.xlsx` (128 rækker) er kørt gennem importen lokalt og ikke lagt i repoet. Hver række er en hel uge med start- og slutdato og samlet arbejdstid. Alle 128 uger (1.7.2024–13.12.2026) blev importeret som periodesummer uden fejl. Kolonnerne med regelbrud og "Sendt" ignoreres. Kontrol: uge 50 gav 41:00 mod normtid 37:00 = +4:00. `tests/xlsx/ugesummer.xlsx` er en anonymiseret fil med samme opbygning.
 
 ### Gennemklik
 

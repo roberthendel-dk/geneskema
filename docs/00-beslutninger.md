@@ -150,6 +150,9 @@ Kravspecifikationen dækker registrering af ferie og feriefridage, men ikke en s
 | T19 | En CSV-række med starttid, men uden sluttid og varighed, er en fejl og importeres ikke. En række med kun varighed importeres og markeres | Appen gætter aldrig tidspunkter (§15) |
 | T20 | Skemaversion 2 tilføjer arket `Dagsnoter`. Ældre filer opdateres ved næste gem uden at miste data, og der er taget backup ved åbningen | Krav om bemærkning pr. dag (§11) |
 | T21 | Konstitution kan i fase 2 markeres på dage med arbejdstid. Konstitutionsperioder med lønart og antal kommer i fase 3 | Følger faseplanen |
+| T22 | Import virker med Excel (.xlsx) på lige fod med CSV. Tal i Excel-celler tolkes ud fra cellens talformat (dato, klokkeslæt, varighed `[h]:mm`, ellers tal). Overskriftsrækken er den første række med mindst to udfyldte celler. Ved flere ark vælges arket med flest rækker, og brugeren kan skifte. Det gamle .xls-format afvises med en forklaring | Brugerens ønske. Talformatet er den eneste pålidelige kilde til, hvad et Excel-tal betyder |
+| T23 | En række med start- og slutdato og en samlet arbejdstid (fx ugesummer fra en arbejdstidskladde) bliver en periodesum: én registrering, der tælles på periodens første dag og dækker de øvrige dage, så de ikke meldes som manglende. Appen fordeler ikke timerne på dage | Appen må aldrig gætte (§15). Ugebalancen og den akkumulerede saldo bliver korrekte. Måneds- og dagstal er kun omtrentlige for uger, der krydser et månedsskifte |
+| T24 | Kolonnenavne genkendes kun ved hele navne og kendte varianter, ikke ved begyndelsen af et navn | Ellers blev "Pauseregelbrud" tolket som pause |
 | T11 | `tools/genberegn.py` (Python + LibreOffice headless) bruges til at efterregne lønbilag i testene. Det er ikke en del af appen | Kravet om at sammenligne med skabelonens faktiske resultater (§38) |
 
 ---

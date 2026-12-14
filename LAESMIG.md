@@ -19,7 +19,7 @@ Personlig webapp til arbejdstidsregistrering, timebalance, genetillæg og konsti
 - Registrere ferie, sygdom, afspadsering og andre fraværstyper som hele eller delvise dage og for perioder. Du vælger selv, hvordan hver type påvirker normtiden.
 - Kende danske helligdage automatisk for alle år, også store bededag før 2024, og lade dig markere enhver dato som helligdag, overenskomstbestemt fridag, særlig dag eller almindelig arbejdsdag.
 - Vise kalenderen som uge, måned og år med ugenumre, fravær, helligdage, konstitution og bemærkninger. Klik på en dag for at registrere eller rette.
-- Importere CSV-filer fra andre systemer med forhåndsvisning, dubletkontrol, importprofiler, backup før import og mulighed for at fortryde.
+- Importere Excel- (.xlsx) og CSV-filer fra andre systemer med forhåndsvisning, dubletkontrol, importprofiler, backup før import og mulighed for at fortryde. Ugesummer (start- og slutdato med samlet arbejdstid) bliver periodesummer, der tæller i uge- og timebalancen uden at fordele timerne på dage.
 
 ## Kom i gang
 
@@ -46,6 +46,7 @@ Brug Chrome eller Edge på en computer for at gemme direkte i filen. Safari og F
 | `docs/04-testplan.md` | Testplan |
 | `docs/05-testrapport.md` | Testresultater |
 | `tests/csv/` | CSV-testfiler (dansk, engelsk, tabulator, Windows-tegnsæt, tvetydige datoer) |
+| `tests/xlsx/` | Excel-testfiler (dagsregistreringer, dato og tid i samme celle, ugesummer) |
 | `skabelon/Genetillaeg-skabelon.xlsx` | Originalen, uændret (SHA-256 `9dfddba8…838dd`) |
 | `mockups/` | Skærmskitser fra fase 0 |
 | `tools/genberegn.py` | Udfylder skabelonen og genberegner den med LibreOffice |
@@ -56,9 +57,10 @@ Brug Chrome eller Edge på en computer for at gemme direkte i filen. Safari og F
 - Appen kan ikke se ændringer fra en anden computer, som Dropbox endnu ikke har synkroniseret. Brug én computer ad gangen.
 - Formatering i ark, som brugeren selv har tilføjet i Excel, går tabt ved næste gem. Indhold og formler bevares.
 - Browserens kopier (ikke-gemte ændringer og backups) forsvinder, hvis browserdata slettes. Tag backup til en mappe.
+- Periodesummer (fx importerede ugesummer) tælles på periodens første dag. Uge- og timebalancen er korrekt, men måneds- og dagstal er kun omtrentlige for uger, der krydser et månedsskifte. Periodesummer giver ikke genetillæg, fordi tidspunkterne mangler.
 
 ## Versionshistorik
 
-- 14.12.2026 – Fase 2: normtid, timebalance, fravær, helligdagskalender, kalender, dagsnoter og CSV-import. 72 automatiske tests.
+- 14.12.2026 – Fase 2: normtid, timebalance, fravær, helligdagskalender, kalender, dagsnoter og CSV- og Excel-import med periodesummer. 78 automatiske tests.
 - 14.12.2026 – Fase 1: grundfunktioner, arbejdstidsfil, automatisk lagring, konflikthåndtering, backup, registrering, start/stop og oversigt. 46 automatiske tests.
 - 14.12.2026 – Fase 0: analyse, beslutningslog, datamodel, arkitektur, testplan og mockups.

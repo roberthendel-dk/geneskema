@@ -499,6 +499,62 @@ function definer(W) {
     sand((await BACKUP.liste()).some(b => b.årsag === 'Før CSV-import'));
     await ventGemt();
   });
+
+  g('Excel-import');
+  const hentX = async navn => new Uint8Array(await (await fetch('tests/xlsx/' + navn)).arrayBuffer());
+  t('Excel-celler: dato, klokkeslæt, varighed og tal ud fra talformat', () => {
+    ens([IMPORT.celleTekst({ v: 46370, fmt: 'dd-mm-yyyy' }), IMPORT.celleTekst({ v: 0.375, fmt: 'hh:mm' }), IMPORT.celleTekst({ v: 0.3125, fmt: '[h]:mm' }), IMPORT.celleTekst({ v: 1.25, fmt: '[h]:mm' }), IMPORT.celleTekst({ v: 46370.9166666667, fmt: 'yyyy-mm-dd hh:mm' }), IMPORT.celleTekst({ v: 46370, fmt: '#14' }), IMPORT.celleTekst({ v: 7.4 }), IMPORT.celleTekst({ v: 1234, fmt: '0' })],
+      ['2026-12-14', '09:00', '7:30', '30:00', '2026-12-14 22:00', '2026-12-14', '7.4', '1234']);
+  });
+  t('Excel-fil med titelrække og flere ark: det rigtige ark og overskrifterne findes', async () => {
+    await åbnMock(await nyModelBytes());
+    const tl = await IMPORT.læsBytes(await hentX('excel-eksport.xlsx'), 'excel-eksport.xlsx');
+    ens(tl.type, 'xlsx'); ens(tl.xl.ark[tl.xl.valgt].navn, 'Timer');
+    ens(tl.hoveder, ['Dato', 'Start', 'Slut', 'Pause (min)', 'Varighed', 'Projekt', 'Note', 'ID']);
+    ens(tl.match, ['dato', 'start_tid', 'slut_tid', 'pause', 'varighed', 'anledning', 'bemaerkning', 'ekstern_id']);
+    const { rækker } = IMPORT.byg(tl);
+    ens(rækker.map(x => x.status), ['ny', 'ny', 'ny', 'kontrol']);
+    ens([rækker[0].arbejde.dato, rækker[0].arbejde.start_tid, rækker[0].arbejde.effektiv_min], ['2026-12-07', '09:00', 450]);
+    ens(rækker[2].arbejde.slut_dato, '2026-12-10'); ens(rækker[3].arbejde.varighed_min, 444);
+    ens(rækker[1].arbejde.bemaerkning, '=Ikke en formel');
+  });
+  t('Excel-import gemmer, genkender profil og finder dubletter', async () => {
+    await åbnMock(await nyModelBytes());
+    const tl = await IMPORT.læsBytes(await hentX('excel-eksport.xlsx'), 'excel-eksport.xlsx');
+    tl.profilNavn = 'Excel fra arbejdet';
+    const r = await IMPORT.udfør(tl); ens([r.nye, r.fejl], [4, 0]);
+    const t2 = await IMPORT.læsBytes(await hentX('excel-eksport.xlsx'), 'excel-eksport.xlsx');
+    sand(t2.profil && t2.tidligere);
+    ens(IMPORT.byg(t2).rækker.every(x => x.status === 'dublet'), true);
+    await ventGemt();
+  });
+  t('Dato og tid i samme Excel-celle, over midnat', async () => {
+    await åbnMock(await nyModelBytes());
+    const tl = await IMPORT.læsBytes(await hentX('dato-og-tid-i-samme-celle.xlsx'), 'd.xlsx');
+    ens(tl.match, ['start_tid', 'slut_tid', 'anledning']);
+    const { rækker } = IMPORT.byg(tl);
+    ens(rækker.map(x => [x.arbejde.dato, x.arbejde.start_tid, x.arbejde.slut_dato, x.arbejde.slut_tid, x.arbejde.effektiv_min]), [['2026-12-14', '08:30', '2026-12-14', '16:15', 465], ['2026-12-15', '22:00', '2026-12-16', '02:00', 240]]);
+  });
+  t('Ugesummer (start- og slutdato + samlet arbejdstid) bliver periodesummer', async () => {
+    await åbnMock(await nyModelBytes());
+    const tl = await IMPORT.læsBytes(await hentX('ugesummer.xlsx'), 'ugesummer.xlsx');
+    ens(tl.match, ['start_dato', 'slut_dato', '', '', '', '', '', 'varighed', ''], 'Pauseregelbrud må ikke blive til pause');
+    const { rækker } = IMPORT.byg(tl);
+    ens(rækker.map(x => x.status), ['ny', 'ny', 'ny']);
+    ens([rækker[0].arbejde.dato, rækker[0].arbejde.slut_dato, rækker[0].arbejde.varighed_min], ['2026-12-07', '2026-12-13', 2460]);
+    await IMPORT.udfør(tl);
+    NORM.sætRegel('2026-01-01', { 1: 444, 2: 444, 3: 444, 4: 444, 5: 444, 6: 0, 7: 0 });
+    ens(NORM.periode('2026-12-07', '2026-12-13'), { norm: 2220, faktisk: 2460, diff: 240 });
+    sand(NORM.dag('2026-12-09').periode, 'onsdag er dækket af ugesummen');
+    ens(IMPORT.byg(await IMPORT.læsBytes(await hentX('ugesummer.xlsx'), 'u.xlsx')).rækker.map(x => x.status), ['dublet', 'dublet', 'dublet']);
+    await ventGemt();
+  });
+  t('Arbejdstidsfilen og gamle .xls-filer afvises med forklaring', async () => {
+    let f1 = null; try { await IMPORT.læsBytes(await nyModelBytes(), 'Arbejdstid.xlsx'); } catch (e) { f1 = e.message; }
+    sand(f1 && f1.includes('arbejdstidsfil'));
+    let f2 = null; try { await IMPORT.læsBytes(new Uint8Array([0xD0, 0xCF, 0x11, 0xE0]), 'gammel.xls'); } catch (e) { f2 = e.message; }
+    sand(f2 && f2.includes('.xls'));
+  });
 }
 
 async function kør() {

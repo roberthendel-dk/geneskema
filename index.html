@@ -185,6 +185,7 @@ details.fold{border-top:1px solid var(--linje)}
 .kdag .knavn{font-size:11px;line-height:1.2;color:var(--daempet);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kdag .ktid{font-size:12px;font-variant-numeric:tabular-nums;font-weight:550}
 .kdag.ude{opacity:.38}
+.kdag.periode{background-image:repeating-linear-gradient(135deg,transparent 0 6px,rgba(37,99,235,.06) 6px 12px)}
 .kdag.weekend{background:var(--flade-2)}
 .kdag.idag{outline:2px solid var(--accent);outline-offset:-1px}
 .kdag.hellig,.ksignatur i.hellig{background:#fdecec}.kdag.saerlig,.ksignatur i.saerlig{background:#fdf6e3}
@@ -587,6 +588,14 @@ const XLSX = GS.XLSX = (() => {
       let t = r.getAttribute('Target'); t = t.startsWith('/') ? t.slice(1) : 'xl/' + t.replace(/^\.\//, '');
       rels[r.getAttribute('Id')] = t;
     }
+    const formater = [];
+    const stTekst = hent('xl/styles.xml');
+    if (stTekst) {
+      const st = parse(stTekst), egne = {};
+      for (const n of alle(st, 'numFmt')) egne[n.getAttribute('numFmtId')] = n.getAttribute('formatCode');
+      const cx = alle(st, 'cellXfs')[0];
+      if (cx) for (const xf of børn(cx, 'xf')) { const id = xf.getAttribute('numFmtId') || '0'; formater.push(egne[id] ?? ('#' + id)); }
+    }
     const delte = [];
     const ssTekst = hent('xl/sharedStrings.xml');
     if (ssTekst) for (const si of børn(parse(ssTekst).documentElement, 'si')) delte.push(tekstAf(si));
@@ -620,6 +629,8 @@ const XLSX = GS.XLSX = (() => {
           else v = vEl && vEl.textContent !== '' ? Number(vEl.textContent) : null;
           const celle = { v, type: t };
           if (fEl && fEl.textContent) celle.f = fEl.textContent;
+          const si = c.getAttribute('s');
+          if (si != null && formater[+si] && formater[+si] !== '#0') celle.fmt = formater[+si];
           r[ki] = celle;
         }
       }
@@ -1613,6 +1624,8 @@ const PANEL = GS.PANEL = (() => {
       const v = U.parseVarighed(f.varighed);
       if (!v || v <= 0) fejl.push('Angiv arbejdstiden som timer og minutter, fx 7:24 eller 7,4.');
       Object.assign(r, { varighed_min: v, mangler_tider: true });
+      if (f.tilDato && U.erGyldigDato(f.tilDato) && f.tilDato > dato) { r.slut_dato = f.tilDato; info.push(`Periodesum for ${U.dageMellem(dato, f.tilDato) + 1} dage. Arbejdstiden tælles på første dag, og dagene i perioden markeres ikke som manglende.`); }
+      else if (f.tilDato && f.tilDato < dato) fejl.push('Periodens slutdato er før startdatoen.');
       info.push('Uden start- og sluttidspunkt kan genetillæg ikke beregnes for denne registrering.');
     } else {
       const s = U.parseTid(f.start), e = U.parseTid(f.slut);
@@ -1696,7 +1709,7 @@ const PANEL = GS.PANEL = (() => {
       </div>
       <div data-p="varighedboks" class="gitter g2 skjult" style="gap:10px">
         <div class="felt"><label for="p-varighed">Samlet arbejdstid</label><input id="p-varighed" placeholder="fx 7:24" value="${U.esc(f.varighed)}"></div>
-        <div class="felt"><label for="p-pause2">Ubetalt pause</label><input id="p-pause2" inputmode="numeric" placeholder="min" disabled value="indeholdt"></div>
+        <div class="felt"><label for="p-tildato">Gælder til og med (periodesum)</label><input type="date" id="p-tildato" value="${U.esc(kilde && !kilde.start_tid && kilde.slut_dato && kilde.slut_dato > kilde.dato ? kilde.slut_dato : '')}"></div>
       </div>
       <div><button class="linkknap lille" data-p="skift-varighed"></button></div>
       <div class="felt"><label for="p-anl">Anledning</label><input id="p-anl" list="p-anl-liste" value="${U.esc(f.anledning)}" placeholder="Hvad vedrører arbejdstiden?"><datalist id="p-anl-liste">${anl.map(a => `<option value="${U.esc(a.navn)}">`).join('')}</datalist>
@@ -1739,7 +1752,7 @@ const PANEL = GS.PANEL = (() => {
     };
     const læs = () => {
       f.dato = $('#p-dato').value; f.start = $('#p-start').value; f.slut = $('#p-slut').value; f.pause = $('#p-pause').value.trim();
-      f.varighed = $('#p-varighed').value; f.anledning = $('#p-anl').value.trim(); f.arbejdstype = $('#p-type').value; f.bemaerkning = $('#p-bem').value; f.konstitution = $('#p-konst').checked;
+      f.varighed = $('#p-varighed').value; f.tilDato = $('#p-tildato').value; f.anledning = $('#p-anl').value.trim(); f.arbejdstype = $('#p-type').value; f.bemaerkning = $('#p-bem').value; f.konstitution = $('#p-konst').checked;
       el.querySelectorAll('[data-p=pauser] [data-i]').forEach(row => { const p = f.pauser[+row.dataset.i]; p.start = row.querySelector('[data-pf=start]').value; p.slut = row.querySelector('[data-pf=slut]').value; p.betalt = row.querySelector('[data-pf=betalt]').checked; });
       el.querySelectorAll('[data-p=datoer] [data-i]').forEach(row => { f.ekstraDatoer[+row.dataset.i] = row.querySelector('[data-df]').value; });
     };
@@ -1967,11 +1980,11 @@ function tegnListe() {
     <tbody>${r.map(x => {
       const adv = [];
       if (ov.has(x.id)) adv.push('<span class="maerke m-gul" title="Overlapper en anden registrering">Overlap</span>');
-      if (x.mangler_tider) adv.push('<span class="maerke m-blaa" title="Kun samlet varighed">Kun varighed</span>');
+      if (x.mangler_tider) adv.push(x.slut_dato && x.slut_dato > x.dato ? `<span class="maerke m-blaa" title="Samlet arbejdstid for en periode">Periodesum til ${U.fmtDato(x.slut_dato, 'tal')}</span>` : '<span class="maerke m-blaa" title="Kun samlet varighed">Kun varighed</span>');
       if (BEREGN.tidsskifte(x)) adv.push('<span class="maerke m-graa" title="Sommer-/vintertid">Tidsskifte</span>');
       return `<tr><td><input type="checkbox" aria-label="Vælg" data-vaelg="${x.id}"${LISTE.valgte.has(x.id) ? ' checked' : ''}></td>
       <td style="white-space:nowrap">${U.fmtDato(x.dato, 'tal')}</td><td class="skjul-mobil">${U.UGEDAGE[U.ugedag(x.dato)]}</td>
-      <td>${U.fmtTid(x.start_tid)}</td><td>${U.fmtTid(x.slut_tid)}${x.slut_dato && x.slut_dato !== x.dato ? ' <span class="lille daempet">+1</span>' : ''}</td>
+      <td>${U.fmtTid(x.start_tid)}</td><td>${U.fmtTid(x.slut_tid)}${x.slut_tid && x.slut_dato && x.slut_dato !== x.dato ? ' <span class="lille daempet">+1</span>' : ''}</td>
       <td class="n">${U.esc(REG.pauseTekst(x))}</td><td class="n">${U.fmtVarighed(REG.effektiv(x))}</td>
       <td>${U.esc(x.anledning || '')}${x.bemaerkning ? `<div class="lille daempet">${U.esc(x.bemaerkning)}</div>` : ''}</td><td class="skjul-mobil">${U.esc(x.arbejdstype || '')}</td>
       <td class="skjul-mobil">${x.konstitution ? 'Ja' : ''}</td><td>${adv.join(' ')}</td>
@@ -2239,7 +2252,8 @@ const NORM = GS.NORM = (() => {
     const regler = DATA.aktive('Normtid').slice().sort((a, b) => String(b.gyldig_fra).localeCompare(String(a.gyldig_fra)));
     const typer = new Map((DATA.tabeller.Fraværstyper || []).map(t => [t.type, t]));
     let hn = {}; try { hn = JSON.parse(DATA.indstilling('helligdag_normtid') || '{}'); } catch (e) { }
-    idx = { tab: DATA.tabeller, arb, fra, pauser, regler, typer, hn };
+    const perioder = DATA.aktive('Arbejdstid').filter(r => !r.start_tid && r.slut_dato && r.slut_dato > r.dato);
+    idx = { tab: DATA.tabeller, arb, fra, pauser, regler, typer, hn, perioder };
     idxRev = DATA.rev;
     return idx;
   }
@@ -2286,7 +2300,8 @@ const NORM = GS.NORM = (() => {
     }
     norm = Math.max(0, norm - reduceret);
     faktisk += somArbejde;
-    return { dato: d, grund: g, helligdag: h, helligRegel: hr, norm, faktisk, diff: faktisk - norm, arbejde, fravær, somArbejde, reduceret };
+    const periode = I.perioder.find(p => p.dato <= d && d <= p.slut_dato) || null;
+    return { dato: d, grund: g, helligdag: h, helligRegel: hr, norm, faktisk, diff: faktisk - norm, arbejde, fravær, somArbejde, reduceret, periode };
   }
   function periode(fra, til) {
     let norm = 0, faktisk = 0;
@@ -2406,7 +2421,7 @@ const DAG = GS.DAG = {
       <table><tbody>
         <tr><td class="daempet">Arbejdstid</td><td class="n"><b>${U.fmtVarighed(x.faktisk)}</b></td><td class="daempet">Normtid</td><td class="n">${x.grund == null ? '<span class="daempet">ingen regel</span>' : U.fmtVarighed(x.norm)}</td><td class="daempet">Difference</td><td class="n">${U.fmtVarighed(x.diff, true)}</td></tr>
       </tbody></table>
-      <div><b class="lille">Arbejdstid</b>${reg.length ? `<table><tbody>${reg.map(r => `<tr><td>${r.start_tid ? U.fmtTid(r.start_tid) + '–' + U.fmtTid(r.slut_tid) : 'kun varighed'}</td><td class="n">${U.fmtVarighed(REG.effektiv(r))}</td><td>${U.esc(r.anledning || '')}${r.konstitution ? ' <span class="maerke m-blaa">Konstitution</span>' : ''}</td><td class="n"><button class="knap lille" data-d="ret" data-id="${r.id}">Ret</button></td></tr>`).join('')}</tbody></table>` : '<p class="daempet lille" style="margin:4px 0">Ingen registreringer.</p>'}</div>
+      <div><b class="lille">Arbejdstid</b>${x.periode && x.periode.dato !== d ? `<p class="lille" style="margin:4px 0">Dagen er dækket af en periodesum ${U.fmtDato(x.periode.dato, 'tal')}–${U.fmtDato(x.periode.slut_dato, 'tal')} på ${U.fmtVarighed(REG.effektiv(x.periode))}. Arbejdstiden tælles på periodens første dag.</p>` : ''}${reg.length ? `<table><tbody>${reg.map(r => `<tr><td>${r.start_tid ? U.fmtTid(r.start_tid) + '–' + U.fmtTid(r.slut_tid) : r.slut_dato && r.slut_dato > r.dato ? 'Periodesum til ' + U.fmtDato(r.slut_dato, 'tal') : 'kun varighed'}</td><td class="n">${U.fmtVarighed(REG.effektiv(r))}</td><td>${U.esc(r.anledning || '')}${r.konstitution ? ' <span class="maerke m-blaa">Konstitution</span>' : ''}</td><td class="n"><button class="knap lille" data-d="ret" data-id="${r.id}">Ret</button></td></tr>`).join('')}</tbody></table>` : '<p class="daempet lille" style="margin:4px 0">Ingen registreringer.</p>'}</div>
       <div><b class="lille">Fravær</b>${x.fravær.length ? `<table><tbody>${x.fravær.map(f => `<tr><td>${U.esc(FRAVÆR.navn(f.type))}</td><td>${f.hel_dag ? 'Hel dag' : U.fmtVarighed(f.minutter)}</td><td class="lille daempet">${U.esc(f.bemaerkning || '')}</td><td class="n"><button class="knap lille" data-d="ret-fravaer" data-id="${f.id}">Ret</button></td></tr>`).join('')}</tbody></table>` : '<p class="daempet lille" style="margin:4px 0">Intet fravær.</p>'}</div>
       <div class="felt"><label for="d-note">Bemærkning til dagen</label><textarea id="d-note" placeholder="Valgfri">${U.esc(note?.tekst || '')}</textarea></div>
       <div class="fod" style="justify-content:flex-start">
@@ -2486,8 +2501,11 @@ function dagCelle(d, { ude = false, kompakt = false } = {}) {
   if (!kompakt) {
     if (h && h.type !== 'almindelig') linjer.push(`<span class="knavn">${U.esc(h.navn)}</span>`);
     for (const f of x.fravær) linjer.push(`<span class="knavn">${U.esc(FRAVÆR.navn(f.type))}${f.hel_dag ? '' : ' ' + U.fmtVarighed(f.minutter)}</span>`);
+    if (x.periode && x.periode.dato === d) linjer.push(`<span class="knavn">Periodesum til ${U.fmtDato(x.periode.slut_dato, 'tal')}</span>`);
+    else if (x.periode) linjer.push('<span class="knavn">i periodesum</span>');
     if (x.arbejde.length) linjer.push(`<span class="ktid">${U.fmtVarighed(x.faktisk - x.somArbejde)}</span>`);
   }
+  if (x.periode) kl.push('periode');
   const titel = [U.fmtDato(d, 'lang'), h?.navn, ...x.fravær.map(f => FRAVÆR.navn(f.type)), x.arbejde.length ? 'Arbejdstid ' + U.fmtVarighed(x.faktisk) : '', konst ? 'Konstitution' : ''].filter(Boolean).join(' · ');
   return `<button class="${kl.join(' ')}" data-h="aabn-dag" data-dato="${d}" title="${U.esc(titel)}" aria-label="${U.esc(titel)}"><b>${+d.slice(8)}</b>${linjer.join('')}<span class="kprik">${konst ? '<i class="p-konst"></i>' : ''}${note ? '<i class="p-note"></i>' : ''}${x.helligRegel === 'ikke_valgt' && (x.grund || 0) > 0 ? '<i class="p-adv"></i>' : ''}</span></button>`;
 }
@@ -2590,7 +2608,7 @@ SKÆRM.overblik = () => {
     for (let d = U.datoPlus(slut, -13); d <= slut; d = U.datoPlus(d, 1)) {
       const s = NORM.startDato(); if (s && d < s) continue;
       const x = NORM.dag(d);
-      if ((x.grund || 0) > 0 && x.norm > 0 && !x.arbejde.length && !x.fravær.length) mangler.push(d);
+      if ((x.grund || 0) > 0 && x.norm > 0 && !x.arbejde.length && !x.fravær.length && !x.periode) mangler.push(d);
     }
     for (let d = NORM.startDato() || slut; d <= U.datoPlus(idag, 30); d = U.datoPlus(d, 1)) { const x = NORM.dag(d); if (x.helligRegel === 'ikke_valgt' && (x.grund || 0) > 0) ikkeValgt.push(d); if (ikkeValgt.length > 20) break; }
     if (mangler.length) adv.push(advarselBoks(`Manglende arbejdstidsregistreringer: ${mangler.slice(0, 6).map(d => `<button class="linkknap" data-h="aabn-dag" data-dato="${d}">${U.fmtDato(d)}</button>`).join(', ')}${mangler.length > 6 ? ` og ${mangler.length - 6} til` : ''} har normtid, men hverken arbejde eller fravær.`));
@@ -2824,8 +2842,8 @@ const IMPORT = GS.IMPORT = (() => {
     slut_dato: { navn: 'Slutdato', syn: ['slutdato', 'enddate', 'tildato', 'stopdate', 'dateto', 'todate'] },
     start_tid: { navn: 'Starttidspunkt', syn: ['starttid', 'starttime', 'start', 'fra', 'from', 'begin', 'mødetid', 'starttidspunkt', 'timein', 'ind', 'clockin'] },
     slut_tid: { navn: 'Sluttidspunkt', syn: ['sluttid', 'endtime', 'slut', 'til', 'to', 'end', 'stop', 'sluttidspunkt', 'timeout', 'ud', 'clockout'] },
-    varighed: { navn: 'Samlet arbejdstid', syn: ['varighed', 'duration', 'arbejdstid', 'timer', 'hours', 'tid', 'total', 'antaltimer', 'totaltime', 'worktime', 'durationh', 'durationdecimal'] },
-    pause: { navn: 'Pause', syn: ['pause', 'break', 'frokost', 'breakminutes', 'pauseminutter', 'pausemin', 'lunch', 'breaks'] },
+    varighed: { navn: 'Samlet arbejdstid', syn: ['varighed', 'duration', 'arbejdstid', 'timer', 'hours', 'tid', 'total', 'antaltimer', 'totaltime', 'worktime', 'durationh', 'durationdecimal', 'durationhours', 'hoursworked', 'arbejdstimer', 'varighedtimer', 'varighedt', 'arbejdstidtimer', 'timeantal', 'tidialt', 'arbejdstidialt'] },
+    pause: { navn: 'Pause', syn: ['pause', 'break', 'frokost', 'breakminutes', 'pauseminutter', 'pausemin', 'pauseminutes', 'lunch', 'breaks', 'pauset', 'pausetimer', 'frokostpause'] },
     anledning: { navn: 'Anledning', syn: ['anledning', 'aktivitet', 'activity', 'project', 'projekt', 'opgave', 'task', 'client', 'kunde'] },
     bemaerkning: { navn: 'Bemærkning', syn: ['bemærkning', 'bemaerkning', 'beskrivelse', 'description', 'notes', 'note', 'noter', 'kommentar', 'comment'] },
     arbejdstype: { navn: 'Arbejdstype', syn: ['arbejdstype', 'worktype', 'kategori', 'category', 'type'] },
@@ -2839,7 +2857,6 @@ const IMPORT = GS.IMPORT = (() => {
     return hoveder.map(h => {
       const n = norm(h);
       for (const [k, f] of Object.entries(FELTER)) if (k && !brugt.has(k) && f.syn.includes(n)) { brugt.add(k); return k; }
-      for (const [k, f] of Object.entries(FELTER)) if (k && !brugt.has(k) && f.syn.some(s => s.length > 3 && n.startsWith(s))) { brugt.add(k); return k; }
       return '';
     });
   }
@@ -2897,6 +2914,35 @@ const IMPORT = GS.IMPORT = (() => {
     return undefined;
   }
 
+  /* Excel: talformater afgør, om et tal er en dato, et klokkeslæt eller en varighed */
+  const DATO_ID = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 45, 46, 47, 50, 51, 52, 53, 54, 55, 56, 57, 58]);
+  const renFormat = f => String(f || '').replace(/"[^"]*"/g, '').replace(/\[(?![hms]+\])[^\]]*\]/gi, '').replace(/\\./g, '');
+  const erVarighedsformat = f => /\[(h+|m+|s+)\]/i.test(String(f || ''));
+  const erDatoformat = f => { if (!f) return false; if (f[0] === '#') return DATO_ID.has(+f.slice(1)); const r = renFormat(f); return /[dmyhs]/i.test(r) && !/^general$/i.test(r.trim()); };
+  function celleTekst(c) {
+    if (!c || c.v == null) return '';
+    if (typeof c.v === 'boolean') return c.v ? 'ja' : 'nej';
+    if (typeof c.v !== 'number') return String(c.v).trim();
+    const f = c.fmt || '';
+    if (erVarighedsformat(f)) { const min = Math.round(c.v * 1440); return Math.floor(min / 60) + ':' + U.pad(min % 60); }
+    if (erDatoformat(f)) {
+      let dage = Math.floor(c.v + 1e-9), min = Math.round((c.v - dage) * 1440);
+      if (min >= 1440) { dage++; min -= 1440; }
+      const d = dage > 0 ? XLSX.serieTilDato(dage) : null;
+      const harTid = /[hs]/i.test(renFormat(f).replace(/\[(h+|m+|s+)\]/gi, '')) || (f[0] === '#' && [18, 19, 20, 21, 22, 45, 46, 47].includes(+f.slice(1)));
+      const t = harTid || !d ? U.minTilTid(min) : null;
+      return d && t ? d + ' ' + t : (d || t);
+    }
+    return String(c.v);
+  }
+  /** Rå Excel-ark → tekstrækker, med overskriftsrækken først */
+  function arkTilRækker(ark) {
+    const r = ark.rækker.map(rk => Array.from({ length: rk.length }, (_, i) => celleTekst(rk[i])));
+    const start = r.findIndex(rk => rk.filter(v => v !== '').length >= 2);
+    return start < 0 ? [] : r.slice(start).filter(rk => rk.some(v => v !== ''));
+  }
+  const erXlsx = (bytes, navn) => (bytes[0] === 0x50 && bytes[1] === 0x4B && bytes[2] === 3 && bytes[3] === 4) || /\.xlsx$/i.test(navn || '');
+
   let tilstand = null;
   async function indlæs(fil) {
     const bytes = new Uint8Array(await fil.arrayBuffer());
@@ -2904,16 +2950,25 @@ const IMPORT = GS.IMPORT = (() => {
     return læsBytes(bytes, fil.name);
   }
   async function læsBytes(bytes, navn) {
-    const { tekst, tegnsæt } = CSV.dekod(bytes);
-    const t = { filnavn: navn, bytes, hash: await U.sha256(bytes), tegnsæt, sep: CSV.separator(tekst), datoformat: 'auto', varighedsformat: 'auto', pauseformat: 'minutter', standard: { anledning: '', arbejdstype: '' }, dubletValg: 'spring', rækkeValg: {}, datoBekræftet: false, profil: null, profilNavn: '', resultat: null };
+    if (/\.xls$/i.test(navn || '') || (bytes[0] === 0xD0 && bytes[1] === 0xCF)) throw new Error('Det gamle Excel-format (.xls) understøttes ikke. Åbn filen i Excel, og gem den som .xlsx eller CSV.');
+    let tekst = null, tegnsæt = null, xl = null;
+    if (erXlsx(bytes, navn)) {
+      const rå = await XLSX.læs(bytes);
+      const navne = rå.ark.map(a => a.navn);
+      if (navne.includes('Arbejdstid') && navne.includes('Metadata') && navne.includes('Ændringslog')) throw new Error('Filen er en arbejdstidsfil fra denne app. Den åbnes under Indstillinger → Data og lagring, ikke via import.');
+      const ark = rå.ark.map(a => ({ navn: a.navn, rækker: arkTilRækker(a) }));
+      if (!ark.some(a => a.rækker.length > 1)) throw new Error('Excel-filen indeholder ingen ark med en overskriftsrække og data.');
+      xl = { ark, valgt: ark.reduce((b, a, i) => a.rækker.length > ark[b].rækker.length ? i : b, 0) };
+    } else ({ tekst, tegnsæt } = CSV.dekod(bytes));
+    const t = { filnavn: navn, bytes, hash: await U.sha256(bytes), type: xl ? 'xlsx' : 'csv', xl, tegnsæt, sep: tekst != null ? CSV.separator(tekst) : null, datoformat: 'auto', varighedsformat: 'auto', pauseformat: 'minutter', standard: { anledning: '', arbejdstype: '' }, dubletValg: 'spring', rækkeValg: {}, datoBekræftet: false, profil: null, profilNavn: '', resultat: null };
     tilstand = t;
-    opdelt(t, tekst);
+    opdelt(t, tekst ?? undefined);
     const tidligere = DATA.aktive('Importhistorik').find(h => h.fil_hash === t.hash && !h.fortrudt);
     if (tidligere) t.tidligere = tidligere;
     return t;
   }
-  function opdelt(t, tekst = CSV.dekodSom(t.bytes, t.tegnsæt)) {
-    const r = CSV.parse(tekst, t.sep);
+  function opdelt(t, tekst) {
+    const r = t.type === 'xlsx' ? t.xl.ark[t.xl.valgt].rækker : CSV.parse(tekst ?? CSV.dekodSom(t.bytes, t.tegnsæt), t.sep);
     t.hoveder = (r[0] || []).map(h => h.trim());
     t.data = r.slice(1);
     const sig = signatur(t.hoveder);
@@ -2944,7 +2999,7 @@ const IMPORT = GS.IMPORT = (() => {
     const eksFra = DATA.aktive('Fravær');
     const efterId = new Map(eks.filter(e => e.ekstern_id).map(e => [e.ekstern_id, e]));
     const efterTid = new Map(eks.filter(e => e.start_tid).map(e => [e.dato + '|' + e.start_tid + '|' + e.slut_tid, e]));
-    const efterVar = new Map(eks.filter(e => !e.start_tid).map(e => [e.dato + '|' + e.varighed_min + '|' + (e.anledning || ''), e]));
+    const efterVar = new Map(eks.filter(e => !e.start_tid).map(e => [e.dato + '|' + e.varighed_min + '|' + (e.anledning || '') + (e.slut_dato && e.slut_dato > e.dato ? '|' + e.slut_dato : ''), e]));
     const set = new Set();
     const intervaller = eks.map(e => BEREGN.interval(e)).filter(Boolean);
     const ud = [];
@@ -2992,12 +3047,20 @@ const IMPORT = GS.IMPORT = (() => {
         if (var_ != null && Math.abs(var_ - (b - (p || 0))) > 1 && Math.abs(var_ - b) > 1) x.adv.push(`Varigheden i filen (${U.fmtVarighed(var_)}) passer ikke med tidspunkterne (${U.fmtVarighed(b - (p || 0))}).`);
       } else if (var_ != null && var_ > 0) {
         Object.assign(a, { varighed_min: var_, mangler_tider: true });
-        x.adv.push('Kun samlet arbejdstid. Der mangler oplysninger til automatisk beregning af genetillæg.');
+        const tilDato = ed.dato || sl.dato || null;
+        if (tilDato && tilDato > dato) {
+          a.slut_dato = tilDato;
+          x.periode = true;
+          const i = eks.filter(e => e.dato >= dato && e.dato <= tilDato);
+          if (i.length) x.adv.push(`Der findes allerede ${i.length} registrering(er) i perioden. Periodesummen tælles med oveni.`);
+          x.adv.push(`Periodesum for ${U.dageMellem(dato, tilDato) + 1} dage (uge ${U.isoUge(dato).uge}). Fordelingen på dage kendes ikke.`);
+        } else if (tilDato && tilDato < dato) { x.fejl.push('Slutdatoen er før startdatoen.'); x.status = 'fejl'; ud.push(x); return; }
+        else x.adv.push('Kun samlet arbejdstid. Der mangler oplysninger til automatisk beregning af genetillæg.');
         if (st.tid || sl.tid) x.adv.push('Kun ét af tidspunkterne er angivet. Appen gætter ikke det andet.');
       } else { x.fejl.push(st.tid || sl.tid ? 'Registreringen mangler start- eller sluttidspunkt og har ingen varighed.' : 'Rækken har hverken tidspunkter eller varighed.'); x.status = 'fejl'; ud.push(x); return; }
       a.effektiv_min = BEREGN.effektiv(a, []);
       x.arbejde = a;
-      const tidNøgle = a.start_tid ? a.dato + '|' + a.start_tid + '|' + a.slut_tid : a.dato + '|' + a.varighed_min + '|' + (a.anledning || '');
+      const tidNøgle = a.start_tid ? a.dato + '|' + a.start_tid + '|' + a.slut_tid : a.dato + '|' + a.varighed_min + '|' + (a.anledning || '') + (x.periode ? '|' + a.slut_dato : '');
       const match = (eid && efterId.get(eid)) || (a.start_tid ? efterTid.get(tidNøgle) : efterVar.get(tidNøgle));
       if (match) { x.status = 'dublet'; x.match = match.id; x.adv.unshift(eid && efterId.get(eid) ? 'Samme eksterne id findes allerede.' : 'En registrering med samme dato og tider findes allerede.'); }
       else if (set.has(tidNøgle) || (eid && set.has('E|' + eid))) { x.status = 'dublet'; x.adv.unshift('Samme registrering står flere gange i filen.'); }
@@ -3007,7 +3070,7 @@ const IMPORT = GS.IMPORT = (() => {
         if (iv) intervaller.push(iv);
       }
       set.add(tidNøgle); if (eid) set.add('E|' + eid);
-      if (x.status === 'ny' && x.adv.length) x.status = 'kontrol';
+      if (x.status === 'ny' && x.adv.length && !(x.periode && x.adv.length === 1)) x.status = 'kontrol';
       ud.push(x);
     });
     return { rækker: ud, datoformat: df };
@@ -3042,7 +3105,7 @@ const IMPORT = GS.IMPORT = (() => {
     }
     DATA.opret('Importhistorik', { id: importId, filnavn: t.filnavn, fil_hash: t.hash, importeret: TID.nuISO(), profil_id: t.profil, nye: rap.nye, opdaterede: rap.opdaterede, dubletter: rap.dubletter, overlap: rap.overlap, fejl: rap.fejl, kontrol: rap.kontrol });
     if (t.profilNavn && t.profilNavn.trim()) {
-      const data = { navn: t.profilNavn.trim(), signatur: signatur(t.hoveder), separator: t.sep, tegnsaet: t.tegnsæt, datoformat: df.format, tidsformat: t.pauseformat, varighedsformat: t.varighedsformat, kolonnematch: JSON.stringify(t.match), standardvaerdier: JSON.stringify(t.standard) };
+      const data = { navn: t.profilNavn.trim(), signatur: signatur(t.hoveder), separator: t.type === 'xlsx' ? 'xlsx' : t.sep, tegnsaet: t.type === 'xlsx' ? (t.xl.ark[t.xl.valgt].navn) : t.tegnsæt, datoformat: df.format, tidsformat: t.pauseformat, varighedsformat: t.varighedsformat, kolonnematch: JSON.stringify(t.match), standardvaerdier: JSON.stringify(t.standard) };
       const eks = DATA.aktive('Importprofiler').find(p => p.id === t.profil || p.signatur === data.signatur);
       if (eks) DATA.ret('Importprofiler', eks.id, data); else t.profil = DATA.opret('Importprofiler', data).id;
     }
@@ -3058,7 +3121,7 @@ const IMPORT = GS.IMPORT = (() => {
     DATA.ret('Importhistorik', importId, { fortrudt: TID.nuISO() });
     return { ændrede: ændrede.length, slettet: rk.length };
   }
-  return { FELTER, autoMatch, signatur, analyserDatoer, datoSom, datoTid, varighed, fraværstype, indlæs, læsBytes, opdelt, byg, udfør, fortryd, tilstand: () => tilstand, nulstil: () => { tilstand = null; } };
+  return { celleTekst, arkTilRækker, erDatoformat, FELTER, autoMatch, signatur, analyserDatoer, datoSom, datoTid, varighed, fraværstype, indlæs, læsBytes, opdelt, byg, udfør, fortryd, tilstand: () => tilstand, nulstil: () => { tilstand = null; } };
 })();
 
 /* ---------- Importskærm ---------- */
@@ -3067,9 +3130,9 @@ SKÆRM.import = () => {
   const t = IMPORT.tilstand();
   const hist = DATA.aktive('Importhistorik').slice().sort((a, b) => String(b.importeret).localeCompare(String(a.importeret)));
   const historik = `<div class="kort"><h2>Importhistorik</h2>${hist.length ? `<div class="tabelboks"><table><thead><tr><th>Tidspunkt</th><th>Fil</th><th class="n">Nye</th><th class="n">Opdaterede</th><th class="n">Dubletter</th><th class="n">Fejl</th><th></th></tr></thead><tbody>${hist.map(h => `<tr><td>${U.esc(U.fmtTidspunkt(h.importeret))}</td><td>${U.esc(h.filnavn || '')}</td><td class="n">${h.nye ?? 0}</td><td class="n">${h.opdaterede ?? 0}</td><td class="n">${h.dubletter ?? 0}</td><td class="n">${h.fejl ?? 0}</td><td class="n">${h.fortrudt ? `<span class="maerke m-graa">Fortrudt ${U.esc(U.fmtTidspunkt(h.fortrudt))}</span>` : `<button class="knap lille" data-h="import-fortryd" data-id="${h.id}">Fortryd</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="daempet" style="margin:0">Ingen importer endnu.</p>'}</div>`;
-  if (!t) return `<div class="kort"><h2>Importér arbejdstid fra CSV</h2>
-    <p style="margin:0 0 12px" class="daempet">Importen virker med CSV-filer fra de fleste tidsregistreringssystemer: komma-, semikolon- eller tabulatorsepareret, UTF-8 eller dansk Windows-tegnsæt, danske og engelske kolonnenavne. Du ser altid en forhåndsvisning, før noget gemmes, og der tages backup først.</p>
-    <label class="knap primaer stor">${ikon('import')}Vælg CSV-fil<input type="file" accept=".csv,.txt,.tsv,text/csv" class="sr" data-csv></label></div>${historik}`;
+  if (!t) return `<div class="kort"><h2>Importér arbejdstid fra Excel eller CSV</h2>
+    <p style="margin:0 0 12px" class="daempet">Importen virker med Excel-filer (.xlsx) og CSV-filer fra de fleste tidsregistreringssystemer: komma-, semikolon- eller tabulatorsepareret, UTF-8 eller dansk Windows-tegnsæt, danske og engelske kolonnenavne. I Excel-filer læses datoer, klokkeslæt og varigheder ud fra cellernes format. Du ser altid en forhåndsvisning, før noget gemmes, og der tages backup først.</p>
+    <label class="knap primaer stor">${ikon('import')}Vælg Excel- eller CSV-fil<input type="file" accept=".xlsx,.csv,.txt,.tsv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="sr" data-csv></label></div>${historik}`;
   if (t.resultat) {
     const r = t.resultat;
     return `<div class="kort"><h2>Importen er gennemført</h2>
@@ -3085,9 +3148,9 @@ SKÆRM.import = () => {
   return `
   <div class="kort"><h2>1. Fil<button class="linkknap hoejre" data-h="import-ny">Vælg en anden fil</button></h2>
     <div class="raekke">
-      <div><div class="etiket">Fil</div><b>${U.esc(t.filnavn)}</b> · ${t.data.length} rækker</div>
-      <div class="felt"><label for="c-tegn">Tegnsæt</label><select id="c-tegn">${[['utf-8', 'UTF-8'], ['windows-1252', 'Windows (dansk)'], ['iso-8859-1', 'ISO-8859-1'], ['utf-16le', 'UTF-16']].map(([v, n]) => `<option value="${v}"${t.tegnsæt === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
-      <div class="felt"><label for="c-sep">Separator</label><select id="c-sep">${[[';', 'Semikolon ;'], [',', 'Komma ,'], ['\t', 'Tabulator'], ['|', 'Lodret streg |']].map(([v, n]) => `<option value="${U.esc(v)}"${t.sep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+      <div><div class="etiket">${t.type === 'xlsx' ? 'Excel-fil' : 'CSV-fil'}</div><b>${U.esc(t.filnavn)}</b> · ${t.data.length} rækker</div>
+      ${t.type === 'xlsx' ? `<div class="felt"><label for="c-ark">Ark</label><select id="c-ark">${t.xl.ark.map((a, i) => `<option value="${i}"${t.xl.valgt === i ? ' selected' : ''}>${U.esc(a.navn)} (${Math.max(0, a.rækker.length - 1)} rækker)</option>`).join('')}</select></div>` : `<div class="felt"><label for="c-tegn">Tegnsæt</label><select id="c-tegn">${[['utf-8', 'UTF-8'], ['windows-1252', 'Windows (dansk)'], ['iso-8859-1', 'ISO-8859-1'], ['utf-16le', 'UTF-16']].map(([v, n]) => `<option value="${v}"${t.tegnsæt === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+      <div class="felt"><label for="c-sep">Separator</label><select id="c-sep">${[[';', 'Semikolon ;'], [',', 'Komma ,'], ['\t', 'Tabulator'], ['|', 'Lodret streg |']].map(([v, n]) => `<option value="${U.esc(v)}"${t.sep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>`}
       ${t.profilNavn && t.profil ? `<span class="maerke m-ok">Importprofil genkendt: ${U.esc(t.profilNavn)}</span>` : ''}
     </div>
     ${t.tidligere ? `<div style="margin-top:10px">${advarselBoks(`Den samme fil blev importeret ${U.esc(U.fmtTidspunkt(t.tidligere.importeret))}. Registreringer, der allerede findes, vises som dubletter.`)}</div>` : ''}
@@ -3112,9 +3175,9 @@ SKÆRM.import = () => {
         const [n, kl] = STATUSMÆRKE[x.status];
         const a = x.arbejde, f = x.fravær;
         return `<tr><td class="n">${x.nr}</td><td><span class="maerke ${kl}">${n}</span>${x.status === 'dublet' ? `<div><select data-raekke="${x.nr}" style="margin-top:4px;min-height:28px;padding:2px 6px;font-size:12px"><option value="">Som valgt ovenfor</option><option value="spring"${t.rækkeValg[x.nr] === 'spring' ? ' selected' : ''}>Spring over</option><option value="opdater"${t.rækkeValg[x.nr] === 'opdater' ? ' selected' : ''}>Opdatér</option><option value="behold"${t.rækkeValg[x.nr] === 'behold' ? ' selected' : ''}>Behold begge</option></select></div>` : ''}</td>
-          <td style="white-space:nowrap">${x.dato ? U.fmtDato(x.dato) : ''}</td><td>${a ? U.fmtTid(a.start_tid) : ''}</td><td>${a ? U.fmtTid(a.slut_tid) + (a.slut_dato && a.slut_dato !== a.dato ? ' <span class="lille daempet">+1</span>' : '') : ''}</td>
-          <td class="n">${a ? U.fmtVarighed(a.effektiv_min) : f && !f.hel_dag ? U.fmtVarighed(f.minutter) : ''}</td>
-          <td>${a ? U.esc(a.anledning || '') : f ? `<span class="maerke m-ok">${U.esc(FRAVÆR.navn(f.type))}</span>${f.hel_dag ? ' hel dag' : ''}` : ''}</td>
+          <td style="white-space:nowrap">${x.dato ? U.fmtDato(x.dato) : ''}</td><td>${a ? U.fmtTid(a.start_tid) : ''}</td><td>${a ? U.fmtTid(a.slut_tid) + (a.slut_tid && a.slut_dato && a.slut_dato !== a.dato ? ' <span class="lille daempet">+1</span>' : '') : ''}</td>
+          <td class="n">${a ? U.fmtVarighed(a.effektiv_min ?? a.varighed_min) : f && !f.hel_dag ? U.fmtVarighed(f.minutter) : ''}</td>
+          <td>${a && x.periode ? `<span class="maerke m-blaa">Periodesum til ${U.fmtDato(a.slut_dato, 'tal')}</span> ` : ''}${a ? U.esc(a.anledning || '') : f ? `<span class="maerke m-ok">${U.esc(FRAVÆR.navn(f.type))}</span>${f.hel_dag ? ' hel dag' : ''}` : ''}</td>
           <td class="lille">${[...x.fejl.map(e => `<div style="color:var(--roed)">${U.esc(e)}</div>`), ...x.adv.map(e => `<div class="daempet">${U.esc(e)}</div>`)].join('')}</td></tr>`;
       }).join('')}
     </tbody></table></div>
@@ -3137,6 +3200,7 @@ SKÆRM.efter_import = () => {
   if (!t || t.resultat) return;
   const på = (sel, fn) => { const e = ind.querySelector(sel); if (e) e.onchange = () => { fn(e); UI.tegn(); }; };
   på('#c-tegn', e => { t.tegnsæt = e.value; IMPORT.opdelt(t); });
+  på('#c-ark', e => { t.xl.valgt = +e.value; t.match = null; t.profil = null; IMPORT.opdelt(t); });
   på('#c-sep', e => { t.sep = e.value; t.match = null; t.profil = null; IMPORT.opdelt(t); });
   på('#c-dato', e => { t.datoformat = e.value; t.datoBekræftet = e.value !== 'auto'; });
   på('#c-var', e => { t.varighedsformat = e.value; });
