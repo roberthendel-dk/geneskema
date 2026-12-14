@@ -173,6 +173,36 @@ details.fold{border-top:1px solid var(--linje)}
   .beskeder{bottom:84px}
   .filstatus{margin-left:0;width:100%}
 }
+
+/* Kalender */
+.kgitter{display:grid;gap:4px}
+.kuge{display:grid;grid-template-columns:30px repeat(7,minmax(0,1fr));gap:4px}
+.khoved span{font-size:12px;color:var(--daempet);text-align:center;padding:2px 0}
+.kugenr{font-size:11px;color:var(--daempet);display:flex;align-items:center;justify-content:center}
+.kdag{font:inherit;text-align:left;background:var(--flade);border:1px solid var(--linje);border-radius:8px;min-height:84px;padding:5px 6px;display:flex;flex-direction:column;gap:2px;cursor:pointer;color:var(--tekst);min-width:0;overflow:hidden;position:relative}
+.kdag:hover{border-color:var(--accent)}
+.kdag b{font-size:13px;font-weight:600}
+.kdag .knavn{font-size:11px;line-height:1.2;color:var(--daempet);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kdag .ktid{font-size:12px;font-variant-numeric:tabular-nums;font-weight:550}
+.kdag.ude{opacity:.38}
+.kdag.weekend{background:var(--flade-2)}
+.kdag.idag{outline:2px solid var(--accent);outline-offset:-1px}
+.kdag.hellig,.ksignatur i.hellig{background:#fdecec}.kdag.saerlig,.ksignatur i.saerlig{background:#fdf6e3}
+.kdag.f-ferie,.ksignatur i.f-ferie{background:#e7f5ec}.kdag.f-syg,.ksignatur i.f-syg{background:#f3eefb}.kdag.f-afsp,.ksignatur i.f-afsp{background:#e8f1fb}
+.kdag.f-kursus,.ksignatur i.f-kursus{background:#eef7f6}.kdag.f-fri,.ksignatur i.f-fri{background:#f1f2f4}
+:root[data-tema="moerk"] .kdag.hellig,:root[data-tema="moerk"] .ksignatur i.hellig{background:#3b1d1d}:root[data-tema="moerk"] .kdag.saerlig,:root[data-tema="moerk"] .ksignatur i.saerlig{background:#33290c}
+:root[data-tema="moerk"] .kdag.f-ferie,:root[data-tema="moerk"] .ksignatur i.f-ferie{background:#12301f}:root[data-tema="moerk"] .kdag.f-syg,:root[data-tema="moerk"] .ksignatur i.f-syg{background:#2a1f3d}
+:root[data-tema="moerk"] .kdag.f-afsp,:root[data-tema="moerk"] .ksignatur i.f-afsp{background:#152a44}:root[data-tema="moerk"] .kdag.f-kursus,:root[data-tema="moerk"] .ksignatur i.f-kursus{background:#13302e}:root[data-tema="moerk"] .kdag.f-fri,:root[data-tema="moerk"] .ksignatur i.f-fri{background:#222b3b}
+.kprik{display:flex;gap:3px;margin-top:auto}.kprik i,.ksignatur i.rund{width:7px;height:7px;border-radius:50%;display:inline-block}
+.p-konst{background:#9333ea}.p-note{background:var(--daempet)}.p-adv{background:var(--gul)}
+.ksignatur{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px}.ksignatur span{display:flex;align-items:center;gap:5px}.ksignatur i{width:11px;height:11px;border-radius:3px;display:inline-block;border:1px solid var(--linje)}
+.kaar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.kmini-gitter{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:6px}
+.kmini-gitter .kdag{min-height:0;aspect-ratio:1;padding:2px;border-radius:4px;align-items:center;justify-content:center}
+.kmini-gitter .kdag b{font-size:10.5px;font-weight:500}.kmini-gitter .kdag .kprik{display:none}
+.kmini-gitter span{text-align:center}
+tr.idag-raekke td{background:var(--accent-lys)}
+@media (max-width:820px){.kdag{min-height:56px;padding:3px}.kdag .knavn{display:none}.kuge{grid-template-columns:18px repeat(7,minmax(0,1fr));gap:2px}.kaar{grid-template-columns:1fr 1fr}}
 @media print{nav.menu,.bundmenu,header.top .filstatus,.knap{display:none!important}.app{display:block}}
 </style>
 </head>
@@ -196,8 +226,8 @@ details.fold{border-top:1px solid var(--linje)}
    GRUNDLAG
    ================================================================ */
 const GS = window.GS = {};
-const APP_VERSION = '1.0.0-fase1';
-const SKEMA_VERSION = 1;
+const APP_VERSION = '1.0.0-fase2';
+const SKEMA_VERSION = 2;
 const TESTTILSTAND = /[?&]test\b/.test(location.search);
 GS.APP_VERSION = APP_VERSION; GS.SKEMA_VERSION = SKEMA_VERSION;
 
@@ -508,6 +538,7 @@ const SKEMA = GS.SKEMA = (() => {
     { navn: 'Indberetningsdetaljer', nøgle: r => [r.eksport_id, r.celle, r.registrering_id].join('|'), kolonner: [['eksport_id', 't'], ['celle', 't'], ['vaerdi', 't'], ['type', 't'], ['registrering_id', 't'], ['loenart', 't'], ['antal', 'n']] },
     { navn: 'Importprofiler', nøgle: 'id', præfiks: 'ipr', kolonner: medFælles([['navn', 't'], ['signatur', 't'], ['separator', 't'], ['tegnsaet', 't'], ['datoformat', 't'], ['tidsformat', 't'], ['varighedsformat', 't'], ['kolonnematch', 'json'], ['standardvaerdier', 'json']]) },
     { navn: 'Importhistorik', nøgle: 'id', præfiks: 'imp', kolonner: medFælles([['filnavn', 't'], ['fil_hash', 't'], ['importeret', 'ts'], ['profil_id', 't'], ['nye', 'n'], ['opdaterede', 'n'], ['dubletter', 'n'], ['overlap', 'n'], ['fejl', 'n'], ['kontrol', 'n'], ['fortrudt', 'ts']]) },
+    { navn: 'Dagsnoter', nøgle: 'id', præfiks: 'not', kolonner: medFælles([['dato', 'd'], ['tekst', 't']]) },
     { navn: 'Anledninger', nøgle: 'navn', kolonner: [['navn', 't'], ['antal_brug', 'n'], ['senest_brugt', 'ts'], ['skjult', 'b']] },
     { navn: 'Indstillinger', nøgle: 'nøgle', kolonner: [['nøgle', 't'], ['værdi', 't']] },
     { navn: 'Ændringslog', nøgle: r => [r.tidspunkt, r.handling, r.ark, r.id, r.felter].join('|'), log: true, kolonner: [['tidspunkt', 'ts'], ['handling', 't'], ['ark', 't'], ['id', 't'], ['felter', 't'], ['gammel', 't'], ['ny', 't']] },
@@ -888,11 +919,17 @@ const DATA = GS.DATA = {
     const nu = TID.nuISO();
     t.Medarbejder.push({ navn: profil.navn || null, medarbejdernummer: profil.medarbejdernummer || null, email_loen: profil.email_loen || 'loenbilag@sn.dk', standard_start: profil.standard_start || null, standard_slut: profil.standard_slut || null, standard_pause_min: profil.standard_pause_min ?? null, standard_anledning: profil.standard_anledning || null });
     for (const navn of ANLEDNINGER_STANDARD) t.Anledninger.push({ navn, antal_brug: 0, senest_brugt: null, skjult: false });
+    for (const ft of FRAVAERSTYPER_STANDARD) t.Fraværstyper.push({ ...ft, gyldig_fra: null });
     t.Metadata.push({ nøgle: 'fil_id', værdi: U.ulid() }, { nøgle: 'oprettet', værdi: nu });
     return { tabeller: t, ekstra: {}, ukendteArk: [], rapport: [], meta: { fil_id: t.Metadata[0].værdi, oprettet: nu } };
   },
 
+  rev: 0,
   indlæs(model, adapter, filMeta) {
+    this.rev++;
+    if (model.tabeller && !model.tabeller.Fraværstyper.length) for (const ft of FRAVAERSTYPER_STANDARD) model.tabeller.Fraværstyper.push({ ...ft, gyldig_fra: null });
+    const gl = Number(model.meta?.skema_version || 0);
+    if (model.meta?.fil_id && gl && gl < SKEMA_VERSION) (model.rapport = model.rapport || []).push({ niveau: 'info', kode: 'migrering', tekst: `Filen opdateres fra skemaversion ${gl} til ${SKEMA_VERSION} ved næste gem (nye ark tilføjes, intet slettes). Der er taget en backup af filen ved åbningen.` });
     this.tabeller = model.tabeller; this.ekstra = model.ekstra || {}; this.ukendteArk = model.ukendteArk || [];
     this.meta = model.meta || {}; this.rapport = model.rapport || [];
     this.basis = U.kopi(model.tabeller);
@@ -914,7 +951,7 @@ const DATA = GS.DATA = {
     const kort = v => v == null ? null : (s => s.length > 500 ? s.slice(0, 500) + '…' : s)(typeof v === 'string' ? v : JSON.stringify(v));
     this.tabeller['Ændringslog'].push({ tidspunkt: TID.nuISO(), handling, ark, id, felter: felter.join(', ') || null, gammel: kort(gammel), ny: kort(ny) });
   },
-  _ændret(hvad, detaljer) { this.aendret = true; this.udsend(hvad, detaljer); GEM.ændring(); },
+  _ændret(hvad, detaljer) { this.rev++; this.aendret = true; this.udsend(hvad, detaljer); GEM.ændring(); },
 
   opret(ark, data, { log = true } = {}) {
     this._tjek();
@@ -1002,6 +1039,18 @@ const DATA = GS.DATA = {
 GS.DATA = DATA;
 
 const ANLEDNINGER_STANDARD = ['Almindelig arbejdsdag', 'Byrådsmøde', 'Udvalgsmøde', 'Aftenarbejde', 'Weekendvagt', 'Reportage', 'Fotografering', 'Arrangement', 'Valgdækning', 'Redaktørvagt', 'Kursus', 'Efteruddannelse', 'Andet'];
+const FRAVAERSTYPER_STANDARD = [
+  { type: 'ferie', navn: 'Ferie', normtid_effekt: 'reducer' },
+  { type: 'feriefridag', navn: 'Feriefridag', normtid_effekt: 'reducer' },
+  { type: 'sygdom', navn: 'Sygdom', normtid_effekt: 'reducer' },
+  { type: 'afspadsering', navn: 'Afspadsering', normtid_effekt: 'ingen' },
+  { type: 'omsorgsdag', navn: 'Omsorgsdag', normtid_effekt: 'reducer' },
+  { type: 'kursus', navn: 'Kursus', normtid_effekt: 'som_arbejde' },
+  { type: 'efteruddannelse', navn: 'Efteruddannelse', normtid_effekt: 'som_arbejde' },
+  { type: 'fridag', navn: 'Fridag', normtid_effekt: 'reducer' },
+  { type: 'overenskomst_fridag', navn: 'Overenskomstbestemt fridag', normtid_effekt: 'reducer' },
+  { type: 'andet', navn: 'Andet fravær', normtid_effekt: 'reducer' },
+];
 const ARBEJDSTYPER = ['Almindeligt arbejde', 'Aftenarbejde', 'Weekendvagt', 'Redaktørvagt', 'Kursus', 'Efteruddannelse', 'Andet'];
 GS.ARBEJDSTYPER = ARBEJDSTYPER;
 
@@ -1327,6 +1376,9 @@ const IKON = {
   slet: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
   ret: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   fil: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  kalender: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+  import: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+  venstre: '<path d="M15 18l-6-6 6-6"/>', hoejre: '<path d="M9 18l6-6-6-6"/>',
   mere: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
 };
 const ikon = (n, ekstra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${ekstra}>${IKON[n] || ''}</svg>`;
@@ -1424,6 +1476,8 @@ const UI = GS.UI = {
 const SIDER = [
   { id: 'overblik', navn: 'Overblik', ikon: 'overblik' },
   { id: 'arbejdstid', navn: 'Arbejdstid', ikon: 'arbejdstid' },
+  { id: 'kalender', navn: 'Kalender', ikon: 'kalender' },
+  { id: 'import', navn: 'Import', ikon: 'import' },
   { id: 'indstillinger', navn: 'Indstillinger', ikon: 'indstillinger' },
 ];
 UI.side = () => { const h = location.hash.replace('#', '').split('/')[0]; return SIDER.some(s => s.id === h) ? h : 'overblik'; };
@@ -1433,13 +1487,12 @@ UI.tegnMenu = () => {
   document.getElementById('menu').innerHTML = `<div class="logo">Arbejdstid &amp; Genetillæg${åben && m.navn ? `<small>${U.esc(m.navn)}${m.medarbejdernummer ? ' · ' + U.esc(m.medarbejdernummer) : ''}</small>` : ''}</div>` +
     (åben ? SIDER.map(s => `<a href="#${s.id}"${s.id === side ? ' aria-current="page"' : ''}>${ikon(s.ikon)}${s.navn}</a>`).join('') : '') +
     `<div class="bund">Udviklet af RH · version ${U.esc(APP_VERSION.replace(/-.*/, ''))}</div>`;
-  const timer = DATA.åben() ? DATA.aktive('Timer')[0] : null;
   document.getElementById('bundmenu').innerHTML = åben ? `
     <a href="#overblik"${side === 'overblik' ? ' aria-current="page"' : ''}>${ikon('overblik')}Overblik</a>
     <a href="#arbejdstid"${side === 'arbejdstid' ? ' aria-current="page"' : ''}>${ikon('arbejdstid')}Arbejdstid</a>
     <button class="plus" data-h="ny-registrering" aria-label="Registrér arbejdstid"><span class="rund">${ikon('plus')}</span></button>
-    <button data-h="${timer ? 'timer-stop' : 'timer-start'}">${ikon(timer ? 'stop' : 'play')}${timer ? 'Stop' : 'Start'}</button>
-    <a href="#indstillinger"${side === 'indstillinger' ? ' aria-current="page"' : ''}>${ikon('indstillinger')}Indstillinger</a>` : '';
+    <a href="#kalender"${side === 'kalender' ? ' aria-current="page"' : ''}>${ikon('kalender')}Kalender</a>
+    <button data-h="mobilmenu"${['import', 'indstillinger'].includes(side) ? ' aria-current="page"' : ''}>${ikon('mere')}Mere</button>` : '';
 };
 UI.tegnStatus = () => {
   const el = document.getElementById('filstatus');
@@ -1871,7 +1924,7 @@ SKÆRM.overblik = () => {
       <button class="knap stor" data-h="ny-registrering">Registrér arbejdstid</button>
     </div>
     ${timerKort()}
-    <div class="gitter g4">${fliser.map(([t, u, s]) => `<div class="kort"><div class="etiket">${U.esc(t)}</div><div class="tal">${U.fmtVarighed(s)}</div><div class="lille daempet">${U.esc(u)}</div></div>`).join('')}</div>
+    <!--fliser--><div class="gitter g4">${fliser.map(([t, u, s]) => `<div class="kort"><div class="etiket">${U.esc(t)}</div><div class="tal">${U.fmtVarighed(s)}</div><div class="lille daempet">${U.esc(u)}</div></div>`).join('')}</div><!--/fliser-->
     ${adv.length ? `<div class="kort"><h2>Advarsler</h2><div class="gitter" style="gap:8px">${adv.join('')}</div></div>` : ''}
     <div class="kort"><h2>Seneste registreringer<a class="hoejre" href="#arbejdstid">Se alle</a></h2>
       ${seneste.length ? `<div class="tabelboks"><table><tbody>${seneste.map(r => `<tr><td>${U.fmtDato(r.dato)}</td><td>${r.start_tid ? U.fmtTid(r.start_tid) + '–' + U.fmtTid(r.slut_tid) : '<span class="maerke m-gul">kun varighed</span>'}</td><td class="n">${U.fmtVarighed(REG.effektiv(r))}</td><td>${U.esc(r.anledning || '')}</td><td class="n"><button class="knap lille" data-h="ret-registrering" data-id="${r.id}">Ret</button></td></tr>`).join('')}</tbody></table></div>` : tom('Ingen registreringer endnu. Brug knappen <b>Registrér i dag</b> eller <b>Start arbejdstid</b>.')}
@@ -2123,6 +2176,995 @@ HANDLINGER['ryd-cache'] = async () => {
   if (!(await UI.bekræft('Ryd lokal cache', tekst + 'Browserens kopier og backups slettes. Arbejdstidsfilen bliver ikke slettet.', 'Ryd cache', 'Annullér', true))) return;
   await IDB.ryd(); try { localStorage.removeItem('gs_senesteBackup'); localStorage.removeItem('gs_senesteFil'); } catch (e) { }
   UI.besked('Den lokale cache er ryddet.', 'ok'); UI.tegn();
+};
+
+
+/* ================================================================
+   HELLIGDAGSKALENDER (offline, med historiske ændringer)
+   ================================================================ */
+const HELLIG = GS.HELLIG = (() => {
+  /** Påskedag efter den gregorianske kalender (anonym algoritme) */
+  function påske(y) {
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+    const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+    const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const md = Math.floor((h + l - 7 * m + 114) / 31), dag = ((h + l - 7 * m + 114) % 31) + 1;
+    return y + '-' + U.pad(md) + '-' + U.pad(dag);
+  }
+  const OFFICIELLE = [
+    ['nytaarsdag', 'Nytårsdag'], ['skaertorsdag', 'Skærtorsdag'], ['langfredag', 'Langfredag'], ['paaskedag', 'Påskedag'], ['2paaskedag', '2. påskedag'],
+    ['storebededag', 'Store bededag'], ['kristihimmelfart', 'Kristi himmelfartsdag'], ['pinsedag', 'Pinsedag'], ['2pinsedag', '2. pinsedag'], ['juledag', 'Juledag'], ['2juledag', '2. juledag'],
+  ];
+  const SÆRLIGE = [['juleaften', 'Juleaftensdag'], ['nytaarsaften', 'Nytårsaftensdag'], ['grundlovsdag', 'Grundlovsdag'], ['1maj', '1. maj'], ['storebededag_tidl', 'Store bededag (ikke helligdag fra 2024)']];
+  const cache = new Map();
+  function automatiske(y) {
+    if (cache.has(y)) return cache.get(y);
+    const p = påske(y), pp = n => U.datoPlus(p, n), ud = [];
+    const h = (nøgle, dato) => ud.push({ dato, nøgle, navn: OFFICIELLE.find(x => x[0] === nøgle)[1], type: 'helligdag', kilde: 'automatisk' });
+    const s = (nøgle, dato) => ud.push({ dato, nøgle, navn: SÆRLIGE.find(x => x[0] === nøgle)[1], type: 'saerlig', kilde: 'automatisk' });
+    h('nytaarsdag', y + '-01-01'); h('skaertorsdag', pp(-3)); h('langfredag', pp(-2)); h('paaskedag', p); h('2paaskedag', pp(1));
+    if (y <= 2023) h('storebededag', pp(26)); else s('storebededag_tidl', pp(26));
+    h('kristihimmelfart', pp(39)); h('pinsedag', pp(49)); h('2pinsedag', pp(50)); h('juledag', y + '-12-25'); h('2juledag', y + '-12-26');
+    s('juleaften', y + '-12-24'); s('nytaarsaften', y + '-12-31'); s('grundlovsdag', y + '-06-05'); s('1maj', y + '-05-01');
+    ud.sort((a, b) => a.dato.localeCompare(b.dato));
+    cache.set(y, ud);
+    return ud;
+  }
+  const DAGSTYPER = { helligdag: 'Helligdag', overenskomst_fridag: 'Overenskomstbestemt fridag', saerlig: 'Særlig tillægsberettiget dag', almindelig: 'Almindelig arbejdsdag' };
+  /** Dagens særlige status, inkl. manuelle markeringer (de går forud) */
+  function forDato(d) {
+    const man = DATA.åben() ? DATA.aktive('Helligdage').find(r => r.dato === d) : null;
+    if (man) {
+      if (man.dagstype === 'almindelig') return { dato: d, type: 'almindelig', navn: man.navn || 'Almindelig arbejdsdag', kilde: 'manuel', id: man.id, normtid_regel: man.normtid_regel || null, tilsidesat: automatiske(+d.slice(0, 4)).find(x => x.dato === d) || null };
+      return { dato: d, type: man.dagstype || 'helligdag', navn: man.navn || DAGSTYPER[man.dagstype] || 'Særlig dag', kilde: 'manuel', id: man.id, normtid_regel: man.normtid_regel || null };
+    }
+    const a = automatiske(+d.slice(0, 4)).find(x => x.dato === d);
+    return a ? { ...a } : null;
+  }
+  return { påske, automatiske, forDato, OFFICIELLE, SÆRLIGE, DAGSTYPER };
+})();
+
+/* ================================================================
+   NORMTID, FRAVÆR OG TIMEBALANCE
+   ================================================================ */
+const NORM = GS.NORM = (() => {
+  let idx = null, idxRev = -1;
+  function indeks() {
+    if (idx && idxRev === DATA.rev && idx.tab === DATA.tabeller) return idx;
+    const arb = new Map(), fra = new Map();
+    for (const r of DATA.aktive('Arbejdstid')) { if (!arb.has(r.dato)) arb.set(r.dato, []); arb.get(r.dato).push(r); }
+    for (const r of DATA.aktive('Fravær')) { if (!fra.has(r.dato)) fra.set(r.dato, []); fra.get(r.dato).push(r); }
+    const pauser = new Map();
+    for (const p of DATA.aktive('Pauser')) { if (!pauser.has(p.arbejde_id)) pauser.set(p.arbejde_id, []); pauser.get(p.arbejde_id).push(p); }
+    const regler = DATA.aktive('Normtid').slice().sort((a, b) => String(b.gyldig_fra).localeCompare(String(a.gyldig_fra)));
+    const typer = new Map((DATA.tabeller.Fraværstyper || []).map(t => [t.type, t]));
+    let hn = {}; try { hn = JSON.parse(DATA.indstilling('helligdag_normtid') || '{}'); } catch (e) { }
+    idx = { tab: DATA.tabeller, arb, fra, pauser, regler, typer, hn };
+    idxRev = DATA.rev;
+    return idx;
+  }
+  function grund(d) {
+    const I = indeks(), wd = U.ugedag(d);
+    const r = I.regler.find(r => r.gyldig_fra && r.gyldig_fra <= d && (!r.gyldig_til || d <= r.gyldig_til) && Number(r.ugedag) === wd);
+    return r ? Number(r.normerede_min) || 0 : null;
+  }
+  function startDato() {
+    const s = DATA.indstilling('startsaldo_dato');
+    if (s && U.erGyldigDato(s)) return s;
+    const I = indeks();
+    return I.regler.length ? I.regler.map(r => r.gyldig_fra).filter(Boolean).sort()[0] : null;
+  }
+  function startSaldo() { return Number(DATA.indstilling('startsaldo_min', 0)) || 0; }
+  /** Helligdagens normtidsregel: 'nul', 'normal' eller 'ikke_valgt' */
+  function helligRegel(h) {
+    if (!h) return null;
+    if (h.normtid_regel) return h.normtid_regel;
+    if (h.type === 'almindelig') return 'normal';
+    const I = indeks();
+    if (h.nøgle && I.hn[h.nøgle]) return I.hn[h.nøgle];
+    if (h.type === 'helligdag') return I.hn._helligdage || 'ikke_valgt';
+    if (h.type === 'overenskomst_fridag') return I.hn._overenskomst || 'ikke_valgt';
+    return 'normal'; // særlige dage følger normtiden, indtil brugeren vælger andet
+  }
+  /** Alt om én dag */
+  function dag(d) {
+    const I = indeks();
+    const g = grund(d);
+    const h = HELLIG.forDato(d);
+    const hr = helligRegel(h);
+    let norm = g ?? 0;
+    if (hr === 'nul') norm = 0;
+    const arbejde = (I.arb.get(d) || []);
+    let faktisk = arbejde.reduce((s, r) => s + BEREGN.effektiv(r, I.pauser.get(r.id) || []), 0);
+    const fravær = I.fra.get(d) || [];
+    let reduceret = 0, somArbejde = 0;
+    for (const f of fravær) {
+      const t = I.typer.get(f.type) || { normtid_effekt: 'reducer', navn: f.type };
+      const min = f.hel_dag ? (t.normtid_effekt === 'som_arbejde' ? (g ?? 0) : norm) : (Number(f.minutter) || 0);
+      if (t.normtid_effekt === 'reducer') { const r = Math.min(min, norm - reduceret); reduceret += Math.max(0, r); }
+      else if (t.normtid_effekt === 'som_arbejde') somArbejde += min;
+    }
+    norm = Math.max(0, norm - reduceret);
+    faktisk += somArbejde;
+    return { dato: d, grund: g, helligdag: h, helligRegel: hr, norm, faktisk, diff: faktisk - norm, arbejde, fravær, somArbejde, reduceret };
+  }
+  function periode(fra, til) {
+    let norm = 0, faktisk = 0;
+    for (let d = fra; d <= til; d = U.datoPlus(d, 1)) { const x = dag(d); norm += x.norm; faktisk += x.faktisk; }
+    return { norm, faktisk, diff: faktisk - norm };
+  }
+  /** Sidste dag der tæller med i saldoen: i dag, hvis der er registreret noget i dag, ellers i går */
+  function saldoSlut(idag = TID.idag()) { const I = indeks(); return (I.arb.has(idag) || I.fra.has(idag)) ? idag : U.datoPlus(idag, -1); }
+  function saldo(til = saldoSlut()) {
+    const s = startDato();
+    if (!s) return null;
+    if (til < s) return startSaldo();
+    return startSaldo() + periode(s, til).diff;
+  }
+  /** Ændrer normtiden fra en dato. uger: {1: min, ..., 7: min}. Afslutter tidligere regler dagen før */
+  function sætRegel(fraDato, uger, bemærkning = null) {
+    const alle = DATA.aktive('Normtid');
+    const samme = alle.filter(r => r.gyldig_fra === fraDato);
+    const efter = alle.filter(r => r.gyldig_fra > fraDato).map(r => r.gyldig_fra).sort()[0] || null;
+    for (const r of alle) if (r.gyldig_fra < fraDato && (!r.gyldig_til || r.gyldig_til >= fraDato)) DATA.ret('Normtid', r.id, { gyldig_til: U.datoPlus(fraDato, -1) });
+    for (let wd = 1; wd <= 7; wd++) {
+      const min = Math.max(0, Math.round(Number(uger[wd]) || 0));
+      const eks = samme.find(r => Number(r.ugedag) === wd);
+      const data = { gyldig_fra: fraDato, gyldig_til: efter ? U.datoPlus(efter, -1) : null, ugedag: wd, normerede_min: min, bemaerkning: bemærkning };
+      if (eks) DATA.ret('Normtid', eks.id, data); else DATA.opret('Normtid', data);
+    }
+  }
+  function regelsæt() {
+    const m = new Map();
+    for (const r of DATA.aktive('Normtid')) {
+      if (!m.has(r.gyldig_fra)) m.set(r.gyldig_fra, { fra: r.gyldig_fra, til: r.gyldig_til, uger: {}, bemærkning: r.bemaerkning, ids: [] });
+      const x = m.get(r.gyldig_fra); x.uger[r.ugedag] = Number(r.normerede_min) || 0; x.ids.push(r.id); if (r.gyldig_til && (!x.til || r.gyldig_til > x.til)) x.til = r.gyldig_til;
+    }
+    return [...m.values()].sort((a, b) => b.fra.localeCompare(a.fra));
+  }
+  function sletRegelsæt(fra) {
+    const sæt = regelsæt(); const i = sæt.findIndex(x => x.fra === fra); if (i < 0) return;
+    for (const id of sæt[i].ids) DATA.slet('Normtid', id);
+    const forrige = sæt[i + 1];
+    if (forrige) for (const id of forrige.ids) DATA.ret('Normtid', id, { gyldig_til: sæt[i - 1] ? U.datoPlus(sæt[i - 1].fra, -1) : null });
+  }
+  return { indeks, grund, dag, periode, saldo, saldoSlut, startDato, startSaldo, sætRegel, regelsæt, sletRegelsæt, helligRegel };
+})();
+REG.effektiv = r => BEREGN.effektiv(r, NORM.indeks().pauser.get(r.id) || []);
+
+/* ================================================================
+   FRAVÆR
+   ================================================================ */
+const FRAVÆR = GS.FRAVÆR = {
+  typer() { return (DATA.tabeller?.Fraværstyper || []).slice(); },
+  navn(type) { return FRAVÆR.typer().find(t => t.type === type)?.navn || type; },
+  EFFEKTER: { reducer: 'Nedsætter normtiden (påvirker ikke timebalancen)', som_arbejde: 'Tæller som arbejdstid', ingen: 'Ingen effekt på normtiden (bruger af timebalancen)' },
+  /** Opretter fravær for en periode. Returnerer antal oprettede dage */
+  registrér({ type, fra, til, helDag = true, minutter = null, kunNormdage = true, bemaerkning = null }) {
+    if (!U.erGyldigDato(fra)) throw new Error('Vælg en gyldig startdato.');
+    til = til && U.erGyldigDato(til) ? til : fra;
+    if (til < fra) throw new Error('Slutdatoen er før startdatoen.');
+    if (U.dageMellem(fra, til) > 400) throw new Error('Perioden er for lang.');
+    if (!helDag && !(minutter > 0)) throw new Error('Angiv antal timer for delvist fravær.');
+    let n = 0;
+    for (let d = fra; d <= til; d = U.datoPlus(d, 1)) {
+      if (kunNormdage && fra !== til) { const g = NORM.grund(d); const h = HELLIG.forDato(d); if (!g || (h && NORM.helligRegel(h) === 'nul')) continue; }
+      if (DATA.aktive('Fravær').some(f => f.dato === d && f.type === type)) continue;
+      DATA.opret('Fravær', { dato: d, type, hel_dag: !!helDag, minutter: helDag ? null : minutter, bemaerkning });
+      n++;
+    }
+    return n;
+  },
+  åbn({ dato = TID.idag(), id = null } = {}) {
+    const eks = id ? DATA.find('Fravær', id) : null;
+    const typer = FRAVÆR.typer();
+    const { el, luk } = UI.dialog(`<h2>${eks ? 'Ret fravær' : 'Registrér fravær'}</h2>
+      <div class="felt"><label for="f-type">Type</label><select id="f-type">${typer.map(t => `<option value="${U.esc(t.type)}"${(eks?.type || 'ferie') === t.type ? ' selected' : ''}>${U.esc(t.navn)}</option>`).join('')}</select><div class="hjaelp" id="f-effekt"></div></div>
+      <div class="gitter g2" style="gap:10px">
+        <div class="felt"><label for="f-fra">${eks ? 'Dato' : 'Fra'}</label><input type="date" id="f-fra" value="${U.esc(eks?.dato || dato)}"></div>
+        ${eks ? '' : `<div class="felt"><label for="f-til">Til og med</label><input type="date" id="f-til" value="${U.esc(dato)}"></div>`}
+      </div>
+      <div class="raekke"><label class="afkryds"><input type="radio" name="f-omfang" value="hel"${eks && !eks.hel_dag ? '' : ' checked'}> Hele dage</label><label class="afkryds"><input type="radio" name="f-omfang" value="del"${eks && !eks.hel_dag ? ' checked' : ''}> Delvis dag</label>
+        <input id="f-timer" placeholder="timer, fx 3:30" style="width:140px" value="${eks?.minutter ? U.esc(U.fmtVarighed(eks.minutter)) : ''}"></div>
+      ${eks ? '' : '<label class="afkryds"><input type="checkbox" id="f-kunnorm" checked> Spring dage uden normtid over (weekender, helligdage med normtid 0)</label>'}
+      <div class="felt"><label for="f-bem">Bemærkning</label><input id="f-bem" value="${U.esc(eks?.bemaerkning || '')}"></div>
+      <div id="f-fejl"></div>
+      <div class="fod">${eks ? '<button class="knap fare" data-v="slet" style="margin-right:auto">Slet</button>' : ''}<button class="knap" data-v="nej">Annullér</button><button class="knap primaer" data-v="ja">Gem</button></div>`);
+    const $ = s => el.querySelector(s);
+    const visEffekt = () => { const t = typer.find(x => x.type === $('#f-type').value); $('#f-effekt').textContent = t ? FRAVÆR.EFFEKTER[t.normtid_effekt] || '' : ''; $('#f-timer').disabled = el.querySelector('input[name=f-omfang]:checked').value === 'hel'; };
+    el.addEventListener('change', visEffekt); visEffekt();
+    $('[data-v=nej]').onclick = luk;
+    if (eks) $('[data-v=slet]').onclick = () => { DATA.slet('Fravær', eks.id); luk(); UI.besked('Fraværet er slettet.', 'info', { handling: { tekst: 'Fortryd', fn: () => DATA.ret('Fravær', eks.id, { slettet: null }) } }); };
+    $('[data-v=ja]').onclick = () => {
+      try {
+        const helDag = el.querySelector('input[name=f-omfang]:checked').value === 'hel';
+        const minutter = helDag ? null : U.parseVarighed($('#f-timer').value);
+        if (!helDag && !(minutter > 0)) throw new Error('Angiv antal timer for delvist fravær, fx 3:30.');
+        if (eks) { DATA.ret('Fravær', eks.id, { type: $('#f-type').value, dato: $('#f-fra').value, hel_dag: helDag, minutter, bemaerkning: $('#f-bem').value }); luk(); UI.besked('Fraværet er gemt.', 'ok'); return; }
+        const n = FRAVÆR.registrér({ type: $('#f-type').value, fra: $('#f-fra').value, til: $('#f-til').value, helDag, minutter, kunNormdage: $('#f-kunnorm').checked, bemaerkning: $('#f-bem').value || null });
+        luk();
+        UI.besked(n ? `Fravær er registreret på ${n} dag${n === 1 ? '' : 'e'}.` : 'Der blev ikke registreret fravær. Dagene har ingen normtid eller har allerede samme fravær.', n ? 'ok' : 'advarsel');
+      } catch (e) { $('#f-fejl').innerHTML = advarselBoks(U.esc(e.message), 'roed'); }
+    };
+  },
+};
+HANDLINGER['ny-fravaer'] = el => FRAVÆR.åbn({ dato: el.dataset.dato || TID.idag() });
+HANDLINGER['ret-fravaer'] = el => FRAVÆR.åbn({ id: el.dataset.id });
+
+/* ================================================================
+   DAGSVINDUE (fra kalender og dagsoversigt)
+   ================================================================ */
+const DAG = GS.DAG = {
+  åbn(d) {
+    const x = NORM.dag(d);
+    const h = x.helligdag;
+    const note = DATA.aktive('Dagsnoter').find(n => n.dato === d);
+    const reg = x.arbejde.slice().sort((a, b) => String(a.start_tid).localeCompare(String(b.start_tid)));
+    const hTekst = h ? `<span class="maerke ${h.type === 'helligdag' ? 'm-roed' : h.type === 'almindelig' ? 'm-graa' : 'm-gul'}">${U.esc(h.navn)}${h.kilde === 'manuel' ? ' · manuelt' : ''}</span>` : '';
+    const { el, luk } = UI.dialog(`<h2>${U.esc(U.fmtDato(d, 'lang').replace(/^./, c => c.toUpperCase()))}</h2>
+      <div class="raekke tæt">${hTekst}${x.helligRegel === 'ikke_valgt' ? '<span class="maerke m-gul">Normtid for helligdagen er ikke valgt</span>' : ''}<span class="lille daempet">Uge ${U.isoUge(d).uge}</span></div>
+      <table><tbody>
+        <tr><td class="daempet">Arbejdstid</td><td class="n"><b>${U.fmtVarighed(x.faktisk)}</b></td><td class="daempet">Normtid</td><td class="n">${x.grund == null ? '<span class="daempet">ingen regel</span>' : U.fmtVarighed(x.norm)}</td><td class="daempet">Difference</td><td class="n">${U.fmtVarighed(x.diff, true)}</td></tr>
+      </tbody></table>
+      <div><b class="lille">Arbejdstid</b>${reg.length ? `<table><tbody>${reg.map(r => `<tr><td>${r.start_tid ? U.fmtTid(r.start_tid) + '–' + U.fmtTid(r.slut_tid) : 'kun varighed'}</td><td class="n">${U.fmtVarighed(REG.effektiv(r))}</td><td>${U.esc(r.anledning || '')}${r.konstitution ? ' <span class="maerke m-blaa">Konstitution</span>' : ''}</td><td class="n"><button class="knap lille" data-d="ret" data-id="${r.id}">Ret</button></td></tr>`).join('')}</tbody></table>` : '<p class="daempet lille" style="margin:4px 0">Ingen registreringer.</p>'}</div>
+      <div><b class="lille">Fravær</b>${x.fravær.length ? `<table><tbody>${x.fravær.map(f => `<tr><td>${U.esc(FRAVÆR.navn(f.type))}</td><td>${f.hel_dag ? 'Hel dag' : U.fmtVarighed(f.minutter)}</td><td class="lille daempet">${U.esc(f.bemaerkning || '')}</td><td class="n"><button class="knap lille" data-d="ret-fravaer" data-id="${f.id}">Ret</button></td></tr>`).join('')}</tbody></table>` : '<p class="daempet lille" style="margin:4px 0">Intet fravær.</p>'}</div>
+      <div class="felt"><label for="d-note">Bemærkning til dagen</label><textarea id="d-note" placeholder="Valgfri">${U.esc(note?.tekst || '')}</textarea></div>
+      <div class="fod" style="justify-content:flex-start">
+        <button class="knap primaer" data-d="arbejde">${ikon('plus')}Arbejdstid</button>
+        <button class="knap" data-d="fravaer">Fravær</button>
+        <button class="knap" data-d="konst">${reg.some(r => r.konstitution) ? 'Fjern konstitution' : 'Markér konstitution'}</button>
+        <button class="knap" data-d="marker">Markér dag</button>
+        <button class="knap spring" data-d="luk">Luk</button>
+      </div>`, { bred: true });
+    const gemNote = () => {
+      const t = el.querySelector('#d-note').value.trim();
+      if (note && t !== (note.tekst || '')) t ? DATA.ret('Dagsnoter', note.id, { tekst: t }) : DATA.slet('Dagsnoter', note.id);
+      else if (!note && t) DATA.opret('Dagsnoter', { dato: d, tekst: t });
+    };
+    el.addEventListener('click', async e => {
+      const b = e.target.closest('[data-d]'); if (!b) return;
+      const h = b.dataset.d;
+      gemNote();
+      if (h === 'luk') return luk();
+      if (h === 'ret') { luk(); PANEL.åbn({ id: b.dataset.id }); }
+      if (h === 'ret-fravaer') { luk(); FRAVÆR.åbn({ id: b.dataset.id }); }
+      if (h === 'arbejde') { luk(); PANEL.åbn({ dato: d }); }
+      if (h === 'fravaer') { luk(); FRAVÆR.åbn({ dato: d }); }
+      if (h === 'konst') {
+        if (!reg.length) return UI.besked('Registrér arbejdstid på dagen først. Konstitutionsperioder uden arbejdstid kommer med konstitutionsmodulet i fase 3.', 'advarsel');
+        const ny = !reg.some(r => r.konstitution);
+        for (const r of reg) DATA.ret('Arbejdstid', r.id, { konstitution: ny });
+        luk(); UI.besked(ny ? 'Dagen er markeret med konstitution.' : 'Konstitutionen er fjernet fra dagen.', 'ok');
+      }
+      if (h === 'marker') { luk(); DAG.markér(d); }
+    });
+    el.querySelector('#d-note').addEventListener('change', gemNote);
+  },
+  markér(d) {
+    const auto = HELLIG.automatiske(+d.slice(0, 4)).find(x => x.dato === d);
+    const man = DATA.aktive('Helligdage').find(r => r.dato === d);
+    const { el, luk } = UI.dialog(`<h2>Markér ${U.esc(U.fmtDato(d, 'lang'))}</h2>
+      ${auto ? `<p class="lille daempet" style="margin:0">Den automatiske kalender: <b>${U.esc(auto.navn)}</b> (${auto.type === 'helligdag' ? 'officiel helligdag' : 'særlig dag'}).</p>` : ''}
+      <div class="felt"><label for="m-type">Dagstype</label><select id="m-type">
+        <option value="">${auto ? 'Følg den automatiske kalender' : 'Ingen markering'}</option>
+        ${Object.entries(HELLIG.DAGSTYPER).map(([k, v]) => `<option value="${k}"${man?.dagstype === k ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
+      <div class="felt"><label for="m-navn">Navn</label><input id="m-navn" value="${U.esc(man?.navn || '')}" placeholder="fx Lokal fridag"></div>
+      <div class="felt"><label for="m-norm">Normtid på dagen</label><select id="m-norm"><option value="">Som for dagstypen</option><option value="nul"${man?.normtid_regel === 'nul' ? ' selected' : ''}>Normtid 0</option><option value="normal"${man?.normtid_regel === 'normal' ? ' selected' : ''}>Normal normtid</option></select></div>
+      <p class="lille daempet" style="margin:0">Hvordan arbejde på dagen giver genetillæg, vælges i fase 3. Appen antager ikke, at helligdage giver weekendtillæg.</p>
+      <div class="fod"><button class="knap" data-v="nej">Annullér</button><button class="knap primaer" data-v="ja">Gem</button></div>`);
+    el.querySelector('[data-v=nej]').onclick = luk;
+    el.querySelector('[data-v=ja]').onclick = () => {
+      const type = el.querySelector('#m-type').value, navn = el.querySelector('#m-navn').value.trim(), norm = el.querySelector('#m-norm').value;
+      if (!type) { if (man) DATA.slet('Helligdage', man.id); }
+      else {
+        const data = { dato: d, dagstype: type, navn: navn || null, kilde: auto ? 'tilsidesat' : 'manuel', normtid_regel: norm || null };
+        if (man) DATA.ret('Helligdage', man.id, data); else DATA.opret('Helligdage', data);
+      }
+      luk(); UI.besked('Dagen er markeret.', 'ok');
+    };
+  },
+};
+HANDLINGER['aabn-dag'] = el => DAG.åbn(el.dataset.dato);
+
+/* ================================================================
+   KALENDER
+   ================================================================ */
+const KAL = GS.KAL = { visning: 'maaned', dato: null };
+const FRAVÆRSFARVE = { ferie: 'ferie', feriefridag: 'ferie', sygdom: 'syg', afspadsering: 'afsp', omsorgsdag: 'ferie', kursus: 'kursus', efteruddannelse: 'kursus', fridag: 'fri', overenskomst_fridag: 'fri', andet: 'fri' };
+function dagCelle(d, { ude = false, kompakt = false } = {}) {
+  const x = NORM.dag(d);
+  const h = x.helligdag;
+  const kl = ['kdag'];
+  if (ude) kl.push('ude');
+  if (d === TID.idag()) kl.push('idag');
+  if (U.ugedag(d) > 5) kl.push('weekend');
+  if (x.fravær.length) kl.push('f-' + (FRAVÆRSFARVE[x.fravær[0].type] || 'fri'));
+  if (h && h.type === 'helligdag') kl.push('hellig'); else if (h && (h.type === 'saerlig' || h.type === 'overenskomst_fridag')) kl.push('saerlig');
+  const konst = x.arbejde.some(r => r.konstitution);
+  const note = DATA.aktive('Dagsnoter').some(n => n.dato === d);
+  const linjer = [];
+  if (!kompakt) {
+    if (h && h.type !== 'almindelig') linjer.push(`<span class="knavn">${U.esc(h.navn)}</span>`);
+    for (const f of x.fravær) linjer.push(`<span class="knavn">${U.esc(FRAVÆR.navn(f.type))}${f.hel_dag ? '' : ' ' + U.fmtVarighed(f.minutter)}</span>`);
+    if (x.arbejde.length) linjer.push(`<span class="ktid">${U.fmtVarighed(x.faktisk - x.somArbejde)}</span>`);
+  }
+  const titel = [U.fmtDato(d, 'lang'), h?.navn, ...x.fravær.map(f => FRAVÆR.navn(f.type)), x.arbejde.length ? 'Arbejdstid ' + U.fmtVarighed(x.faktisk) : '', konst ? 'Konstitution' : ''].filter(Boolean).join(' · ');
+  return `<button class="${kl.join(' ')}" data-h="aabn-dag" data-dato="${d}" title="${U.esc(titel)}" aria-label="${U.esc(titel)}"><b>${+d.slice(8)}</b>${linjer.join('')}<span class="kprik">${konst ? '<i class="p-konst"></i>' : ''}${note ? '<i class="p-note"></i>' : ''}${x.helligRegel === 'ikke_valgt' && (x.grund || 0) > 0 ? '<i class="p-adv"></i>' : ''}</span></button>`;
+}
+SKÆRM.kalender = () => {
+  const d0 = KAL.dato || TID.idag();
+  const v = KAL.visning;
+  let titel, indhold;
+  if (v === 'maaned') {
+    const først = d0.slice(0, 8) + '01';
+    const start = U.mandag(først);
+    const md = først.slice(5, 7);
+    titel = U.MAANEDER[+md - 1].replace(/^./, c => c.toUpperCase()) + ' ' + først.slice(0, 4);
+    let rækker = '', d = start;
+    let sumF = 0, sumN = 0;
+    while (true) {
+      rækker += `<div class="kuge"><span class="kugenr">${U.isoUge(d).uge}</span>`;
+      for (let i = 0; i < 7; i++) {
+        const ude = d.slice(5, 7) !== md;
+        if (!ude) { const x = NORM.dag(d); sumF += x.faktisk; sumN += x.norm; }
+        rækker += dagCelle(d, { ude }); d = U.datoPlus(d, 1);
+      }
+      rækker += '</div>';
+      if (d.slice(5, 7) !== md) break;
+    }
+    indhold = `<div class="kgitter"><div class="kuge khoved"><span></span>${[1, 2, 3, 4, 5, 6, 7].map(i => `<span>${U.UGEDAGE_KORT[i]}</span>`).join('')}</div>${rækker}</div>
+      <p class="lille daempet" style="margin:10px 0 0">Måneden i alt: arbejdstid ${U.fmtVarighed(sumF)} · normtid ${U.fmtVarighed(sumN)} · difference ${U.fmtVarighed(sumF - sumN, true)}</p>`;
+  } else if (v === 'uge') {
+    const man = U.mandag(d0);
+    titel = `Uge ${U.isoUge(man).uge} · ${U.fmtDato(man, 'tal')}–${U.fmtDato(U.datoPlus(man, 6), 'tal')}`;
+    let sumF = 0, sumN = 0;
+    const rk = Array.from({ length: 7 }, (_, i) => {
+      const d = U.datoPlus(man, i), x = NORM.dag(d);
+      sumF += x.faktisk; sumN += x.norm;
+      const h = x.helligdag;
+      return `<tr class="${d === TID.idag() ? 'idag-raekke' : ''}"><td><button class="linkknap" data-h="aabn-dag" data-dato="${d}">${U.fmtDato(d)}</button>${h && h.type !== 'almindelig' ? `<div><span class="maerke ${h.type === 'helligdag' ? 'm-roed' : 'm-gul'}">${U.esc(h.navn)}</span></div>` : ''}</td>
+        <td>${x.arbejde.slice().sort((a, b) => String(a.start_tid).localeCompare(String(b.start_tid))).map(r => `<div><button class="linkknap" data-h="ret-registrering" data-id="${r.id}">${r.start_tid ? U.fmtTid(r.start_tid) + '–' + U.fmtTid(r.slut_tid) : 'kun varighed'}</button> <span class="daempet">${U.esc(r.anledning || '')}</span>${r.konstitution ? ' <span class="maerke m-blaa">K</span>' : ''}</div>`).join('')}${x.fravær.map(f => `<div><button class="linkknap" data-h="ret-fravaer" data-id="${f.id}">${U.esc(FRAVÆR.navn(f.type))}</button>${f.hel_dag ? '' : ' ' + U.fmtVarighed(f.minutter)}</div>`).join('')}</td>
+        <td class="n">${U.fmtVarighed(x.faktisk)}</td><td class="n">${x.grund == null ? '–' : U.fmtVarighed(x.norm)}</td><td class="n">${U.fmtVarighed(x.diff, true)}</td></tr>`;
+    }).join('');
+    indhold = `<div class="tabelboks"><table><thead><tr><th>Dag</th><th>Registreringer</th><th class="n">Arbejdstid</th><th class="n">Normtid</th><th class="n">Difference</th></tr></thead><tbody>${rk}</tbody>
+      <tfoot><tr><td colspan="2">Ugen i alt</td><td class="n">${U.fmtVarighed(sumF)}</td><td class="n">${U.fmtVarighed(sumN)}</td><td class="n">${U.fmtVarighed(sumF - sumN, true)}</td></tr></tfoot></table></div>`;
+  } else {
+    const y = +d0.slice(0, 4);
+    titel = String(y);
+    indhold = `<div class="kaar">${Array.from({ length: 12 }, (_, m) => {
+      const først = y + '-' + U.pad(m + 1) + '-01';
+      let d = U.mandag(først), celler = '';
+      for (let i = 0; i < 42; i++) { const ude = d.slice(5, 7) !== først.slice(5, 7); celler += ude ? '<span></span>' : dagCelle(d, { kompakt: true }); d = U.datoPlus(d, 1); if (i % 7 === 6 && d.slice(5, 7) !== først.slice(5, 7)) break; }
+      return `<div class="kmini"><button class="linkknap" data-h="kal-maaned" data-dato="${først}"><b>${U.MAANEDER[m].replace(/^./, c => c.toUpperCase())}</b></button><div class="kmini-gitter">${['m', 't', 'o', 't', 'f', 'l', 's'].map(x => `<span class="lille daempet">${x}</span>`).join('')}${celler}</div></div>`;
+    }).join('')}</div>`;
+  }
+  return `<div class="kort">
+    <div class="raekke" style="margin-bottom:14px">
+      <div class="raekke tæt" role="group" aria-label="Visning">${[['uge', 'Uge'], ['maaned', 'Måned'], ['aar', 'År']].map(([k, t]) => `<button class="knap lille${v === k ? ' primaer' : ''}" data-h="kal-visning" data-v="${k}" aria-pressed="${v === k}">${t}</button>`).join('')}</div>
+      <div class="raekke tæt"><button class="knap ikon" data-h="kal-flyt" data-n="-1" aria-label="Forrige">${ikon('venstre')}</button><button class="knap lille" data-h="kal-idag">I dag</button><button class="knap ikon" data-h="kal-flyt" data-n="1" aria-label="Næste">${ikon('hoejre')}</button></div>
+      <h2 style="margin:0;font-size:17px">${U.esc(titel)}</h2>
+      <div class="raekke tæt spring"><button class="knap" data-h="ny-fravaer">Registrér fravær</button><button class="knap primaer" data-h="ny-registrering">${ikon('plus')}Arbejdstid</button></div>
+    </div>
+    ${indhold}
+    <div class="ksignatur lille daempet"><span><i class="f-ferie"></i>Ferie</span><span><i class="f-syg"></i>Sygdom</span><span><i class="f-afsp"></i>Afspadsering</span><span><i class="f-kursus"></i>Kursus</span><span><i class="f-fri"></i>Fridag/andet</span><span><i class="hellig"></i>Helligdag</span><span><i class="saerlig"></i>Særlig dag</span><span><i class="p-konst rund"></i>Konstitution</span><span><i class="p-note rund"></i>Bemærkning</span></div>
+  </div>`;
+};
+HANDLINGER['kal-visning'] = el => { KAL.visning = el.dataset.v; UI.tegn(); };
+HANDLINGER['kal-idag'] = () => { KAL.dato = TID.idag(); UI.tegn(); };
+HANDLINGER['kal-maaned'] = el => { KAL.visning = 'maaned'; KAL.dato = el.dataset.dato; UI.tegn(); };
+HANDLINGER['kal-flyt'] = el => {
+  const n = +el.dataset.n, d = KAL.dato || TID.idag();
+  if (KAL.visning === 'uge') KAL.dato = U.datoPlus(d, 7 * n);
+  else if (KAL.visning === 'aar') KAL.dato = (+d.slice(0, 4) + n) + '-01-01';
+  else { let y = +d.slice(0, 4), m = +d.slice(5, 7) + n; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } KAL.dato = y + '-' + U.pad(m) + '-01'; }
+  UI.tegn();
+};
+
+/* ================================================================
+   OVERBLIK (med normtid og timebalance)
+   ================================================================ */
+const overblikFase1 = SKÆRM.overblik;
+SKÆRM.overblik = () => {
+  const html = overblikFase1();
+  const idag = TID.idag(), slut = NORM.saldoSlut(idag);
+  const man = U.mandag(idag), uge = U.isoUge(idag);
+  const md0 = idag.slice(0, 8) + '01', aar0 = idag.slice(0, 5) + '01-01';
+  const harNorm = DATA.aktive('Normtid').length > 0;
+  const flise = (t, u, fra, til) => {
+    const hidtil = til < slut ? til : slut;
+    const f = NORM.periode(fra, til).faktisk;
+    const p = fra <= hidtil ? NORM.periode(fra, hidtil) : { norm: 0, faktisk: 0, diff: 0 };
+    return `<div class="kort"><div class="etiket">${U.esc(t)}</div><div class="tal">${U.fmtVarighed(f)}</div><div class="lille daempet">${U.esc(u)}</div>${harNorm ? `<div class="lille" style="margin-top:4px">Normtid ${U.fmtVarighed(p.norm)}${til > slut ? ' hidtil' : ''} · <b>${U.fmtVarighed(p.diff, true)}</b></div>` : ''}</div>`;
+  };
+  const saldo = NORM.saldo();
+  const fliser = `<div class="gitter g4">${flise('I dag', U.fmtDato(idag, 'lang'), idag, idag)}${flise('Uge ' + uge.uge, U.fmtDato(man, 'tal') + '–' + U.fmtDato(U.datoPlus(man, 6), 'tal'), man, U.datoPlus(man, 6))}${flise(U.MAANEDER[+idag.slice(5, 7) - 1].replace(/^./, c => c.toUpperCase()), idag.slice(0, 4), md0, U.datoPlus(U.datoPlus(md0, 32).slice(0, 8) + '01', -1))}${flise('År ' + idag.slice(0, 4), '', aar0, idag.slice(0, 4) + '-12-31')}</div>
+    <div class="kort"><div class="raekke"><div><div class="etiket">Akkumuleret timebalance</div><div class="tal" style="color:${saldo == null ? 'inherit' : saldo < 0 ? 'var(--roed)' : 'var(--ok)'}">${saldo == null ? '–' : U.fmtVarighed(saldo, true)}</div>
+      <div class="lille daempet">${saldo == null ? 'Angiv din normtid under Indstillinger for at beregne timebalancen.' : `Til og med ${U.fmtDato(slut, 'tal')} · startsaldo ${U.fmtVarighed(NORM.startSaldo(), true)} pr. ${U.fmtDato(NORM.startDato(), 'tal')}`}</div></div>
+      <div class="raekke tæt spring"><button class="knap" data-h="ny-fravaer">Registrér fravær</button><a class="knap" href="#kalender">${ikon('kalender')}Kalender</a></div></div></div>`;
+  // Erstat fase 1-fliserne og tilføj advarsler
+  let ud = html.replace(/<!--fliser-->[\s\S]*?<!--\/fliser-->/, fliser);
+  const adv = [];
+  if (!harNorm) adv.push(advarselBoks('Normtiden er ikke angivet. <a href="#indstillinger/normtid">Angiv din normtid</a> for at få timebalance.', 'blaa'));
+  else {
+    const mangler = [], ikkeValgt = [];
+    for (let d = U.datoPlus(slut, -13); d <= slut; d = U.datoPlus(d, 1)) {
+      const s = NORM.startDato(); if (s && d < s) continue;
+      const x = NORM.dag(d);
+      if ((x.grund || 0) > 0 && x.norm > 0 && !x.arbejde.length && !x.fravær.length) mangler.push(d);
+    }
+    for (let d = NORM.startDato() || slut; d <= U.datoPlus(idag, 30); d = U.datoPlus(d, 1)) { const x = NORM.dag(d); if (x.helligRegel === 'ikke_valgt' && (x.grund || 0) > 0) ikkeValgt.push(d); if (ikkeValgt.length > 20) break; }
+    if (mangler.length) adv.push(advarselBoks(`Manglende arbejdstidsregistreringer: ${mangler.slice(0, 6).map(d => `<button class="linkknap" data-h="aabn-dag" data-dato="${d}">${U.fmtDato(d)}</button>`).join(', ')}${mangler.length > 6 ? ` og ${mangler.length - 6} til` : ''} har normtid, men hverken arbejde eller fravær.`));
+    if (ikkeValgt.length) adv.push(advarselBoks(`Der er ikke valgt, hvordan helligdage påvirker normtiden (fx ${U.fmtDato(ikkeValgt[0])} ${U.esc(NORM.dag(ikkeValgt[0]).helligdag.navn)}). Indtil da regnes med normal normtid. <a href="#indstillinger/helligdage">Vælg regel</a>.`));
+  }
+  if (adv.length) {
+    if (ud.includes('<h2>Advarsler</h2><div class="gitter" style="gap:8px">')) ud = ud.replace('<h2>Advarsler</h2><div class="gitter" style="gap:8px">', '<h2>Advarsler</h2><div class="gitter" style="gap:8px">' + adv.join(''));
+    else ud = ud.replace('<div class="kort"><h2>Seneste registreringer', `<div class="kort"><h2>Advarsler</h2><div class="gitter" style="gap:8px">${adv.join('')}</div></div><div class="kort"><h2>Seneste registreringer`);
+  }
+  return ud.replace('<p class="lille daempet" style="margin:0">Normtid, timebalance, kalender og genetillæg kommer i de næste faser.</p>', '<p class="lille daempet" style="margin:0">Genetillæg og konstitutionstillæg kommer i fase 3.</p>');
+};
+
+/* ================================================================
+   ARBEJDSTID: dagsvisning
+   ================================================================ */
+LISTE.visning = 'reg'; LISTE.fravær = '';
+const arbejdstidFase1 = SKÆRM.arbejdstid, efterArbejdstidFase1 = SKÆRM.efter_arbejdstid;
+SKÆRM.arbejdstid = () => {
+  let html = arbejdstidFase1();
+  const skift = `<div class="raekke tæt" role="group" aria-label="Visning"><button class="knap lille${LISTE.visning === 'reg' ? ' primaer' : ''}" data-h="liste-visning" data-v="reg">Registreringer</button><button class="knap lille${LISTE.visning === 'dage' ? ' primaer' : ''}" data-h="liste-visning" data-v="dage">Dage med normtid</button></div>`;
+  html = html.replace('<button class="knap primaer" data-h="ny-registrering">', `${skift}<button class="knap primaer" data-h="ny-registrering">`);
+  html = html.replace('<div class="felt"><label for="l-konst">', `<div class="felt"><label for="l-fravaer">Fravær</label><select id="l-fravaer"><option value="">Alle</option><option value="*"${LISTE.fravær === '*' ? ' selected' : ''}>Dage med fravær</option>${FRAVÆR.typer().map(t => `<option value="${U.esc(t.type)}"${LISTE.fravær === t.type ? ' selected' : ''}>${U.esc(t.navn)}</option>`).join('')}<option value="hellig"${LISTE.fravær === 'hellig' ? ' selected' : ''}>Helligdage og særlige dage</option></select></div><div class="felt"><label for="l-konst">`);
+  return html.replace('<button class="knap" data-h="timer-start">', '<button class="knap" data-h="ny-fravaer">Registrér fravær</button><button class="knap" data-h="timer-start">');
+};
+SKÆRM.efter_arbejdstid = () => {
+  efterArbejdstidFase1();
+  const f = document.getElementById('l-fravaer');
+  if (f) f.onchange = () => { LISTE.fravær = f.value; tegnListe(); };
+  if (LISTE.visning === 'dage') tegnDage();
+};
+HANDLINGER['liste-visning'] = el => { LISTE.visning = el.dataset.v; UI.tegn(); };
+const listeRækkerFase1 = listeRækker;
+listeRækker = function () {
+  let r = listeRækkerFase1();
+  if (LISTE.fravær) {
+    const I = NORM.indeks();
+    r = r.filter(x => {
+      if (LISTE.fravær === 'hellig') { const h = HELLIG.forDato(x.dato); return h && h.type !== 'almindelig'; }
+      const f = I.fra.get(x.dato) || [];
+      return LISTE.fravær === '*' ? f.length > 0 : f.some(y => y.type === LISTE.fravær);
+    });
+  }
+  return r;
+};
+const tegnListeFase1 = tegnListe;
+tegnListe = function () { if (LISTE.visning === 'dage') return tegnDage(); return tegnListeFase1(); };
+function tegnDage() {
+  const boks = document.getElementById('liste-tabel'); if (!boks) return;
+  const mb = document.getElementById('massebar'); if (mb) mb.innerHTML = '';
+  let [fra, til] = listePeriode();
+  const regler = DATA.aktive('Normtid').map(r => r.gyldig_fra).filter(Boolean).sort();
+  const alle = REG.aktive().map(r => r.dato).sort();
+  if (fra === '0000-01-01') fra = [regler[0], alle[0]].filter(Boolean).sort()[0] || TID.idag();
+  if (til === '9999-12-31') til = TID.idag();
+  if (U.dageMellem(fra, til) > 800) fra = U.datoPlus(til, -800);
+  const q = LISTE.søg.trim().toLowerCase();
+  const rækker = [];
+  for (let d = til; d >= fra; d = U.datoPlus(d, -1)) {
+    const x = NORM.dag(d);
+    if (LISTE.ugedag && U.ugedag(d) !== +LISTE.ugedag) continue;
+    if (LISTE.fravær === '*' && !x.fravær.length) continue;
+    if (LISTE.fravær === 'hellig' && !(x.helligdag && x.helligdag.type !== 'almindelig')) continue;
+    if (LISTE.fravær && !['*', 'hellig'].includes(LISTE.fravær) && !x.fravær.some(f => f.type === LISTE.fravær)) continue;
+    if (LISTE.konst && x.arbejde.some(r => r.konstitution) !== (LISTE.konst === 'ja')) continue;
+    if (q && !x.arbejde.some(r => [r.anledning, r.bemaerkning].some(v => v && v.toLowerCase().includes(q)))) continue;
+    if (!x.norm && !x.faktisk && !x.fravær.length && !(x.helligdag && x.helligdag.type !== 'almindelig') && !LISTE.ugedag) continue;
+    rækker.push(x);
+  }
+  const sum = rækker.reduce((s, x) => ({ f: s.f + x.faktisk, n: s.n + x.norm }), { f: 0, n: 0 });
+  boks.innerHTML = rækker.length ? `<div class="tabelboks"><table><thead><tr><th>Dato</th><th class="skjul-mobil">Ugedag</th><th>Dagstype</th><th class="n">Arbejdstid</th><th class="n">Normtid</th><th class="n">Difference</th><th>Anledning</th><th class="skjul-mobil">Konst.</th></tr></thead><tbody>
+    ${rækker.map(x => {
+      const typer = [x.helligdag && x.helligdag.type !== 'almindelig' ? `<span class="maerke ${x.helligdag.type === 'helligdag' ? 'm-roed' : 'm-gul'}">${U.esc(x.helligdag.navn)}</span>` : '', ...x.fravær.map(f => `<span class="maerke m-ok">${U.esc(FRAVÆR.navn(f.type))}${f.hel_dag ? '' : ' ' + U.fmtVarighed(f.minutter)}</span>`)].filter(Boolean).join(' ') || (x.arbejde.length ? 'Arbejdsdag' : (x.grund ? '' : 'Fridag'));
+      return `<tr><td style="white-space:nowrap"><button class="linkknap" data-h="aabn-dag" data-dato="${x.dato}">${U.fmtDato(x.dato, 'tal')}</button></td><td class="skjul-mobil">${U.UGEDAGE[U.ugedag(x.dato)]}</td><td>${typer}</td><td class="n">${U.fmtVarighed(x.faktisk)}</td><td class="n">${x.grund == null ? '–' : U.fmtVarighed(x.norm)}</td><td class="n" style="color:${x.diff < 0 ? 'var(--roed)' : 'inherit'}">${U.fmtVarighed(x.diff, true)}</td><td>${U.esc([...new Set(x.arbejde.map(r => r.anledning).filter(Boolean))].join(', '))}</td><td class="skjul-mobil">${x.arbejde.some(r => r.konstitution) ? 'Ja' : ''}</td></tr>`;
+    }).join('')}</tbody>
+    <tfoot><tr><td colspan="3">${rækker.length} dage</td><td class="n">${U.fmtVarighed(sum.f)}</td><td class="n">${U.fmtVarighed(sum.n)}</td><td class="n">${U.fmtVarighed(sum.f - sum.n, true)}</td><td colspan="2"></td></tr></tfoot></table></div>` : tom('Ingen dage matcher filtrene.');
+}
+
+/* ================================================================
+   INDSTILLINGER: normtid, startsaldo, fraværstyper, helligdage
+   ================================================================ */
+const indstillingerFase1 = SKÆRM.indstillinger, efterIndstillingerFase1 = SKÆRM.efter_indstillinger;
+SKÆRM.indstillinger = () => {
+  const sæt = NORM.regelsæt();
+  const nu = sæt.find(x => x.fra <= TID.idag() && (!x.til || x.til >= TID.idag())) || sæt[0];
+  const typer = FRAVÆR.typer();
+  let hn = {}; try { hn = JSON.parse(DATA.indstilling('helligdag_normtid') || '{}'); } catch (e) { }
+  const valg = (navn, v, medArv = false) => `<select data-hn="${navn}">${medArv ? `<option value=""${!v ? ' selected' : ''}>Som alle helligdage</option>` : `<option value="ikke_valgt"${!v || v === 'ikke_valgt' ? ' selected' : ''}>Ikke valgt</option>`}<option value="nul"${v === 'nul' ? ' selected' : ''}>Normtid 0</option><option value="normal"${v === 'normal' ? ' selected' : ''}>Normal normtid</option></select>`;
+  const år = +TID.idag().slice(0, 4);
+  const nye = `
+  <div class="kort" id="normtid"><h2>Normtid og timebalance</h2>
+    <p class="lille daempet" style="margin:0 0 10px">Angiv din aftalte normtid pr. ugedag. Ændrer du normtiden, gælder den nye kun fra den valgte dato. Tidligere dage beregnes stadig efter de gamle regler.</p>
+    <form data-form="normtid" class="gitter" style="gap:12px">
+      <div class="gitter" style="grid-template-columns:repeat(7,minmax(0,1fr));gap:8px">${[1, 2, 3, 4, 5, 6, 7].map(wd => `<div class="felt"><label for="n-${wd}">${U.UGEDAGE[wd].replace(/^./, c => c.toUpperCase())}</label><input id="n-${wd}" name="${wd}" placeholder="t:mm" value="${nu && nu.uger[wd] != null ? U.fmtVarighed(nu.uger[wd]) : ''}"></div>`).join('')}</div>
+      <div class="raekke"><div class="felt"><label for="n-fra">Gælder fra</label><input type="date" id="n-fra" name="fra" value="${U.esc(nu ? TID.idag() : (NORM.startDato() || TID.idag().slice(0, 5) + '01-01'))}" style="width:auto"></div>
+        <div class="felt"><span class="lbl">I alt pr. uge</span><span id="n-sum" class="tal" style="font-size:18px"></span></div>
+        <button class="knap primaer" type="submit" style="align-self:end">Gem normtid</button></div>
+    </form>
+    ${sæt.length ? `<h3>Gyldighedsperioder</h3><div class="tabelboks"><table><thead><tr><th>Fra</th><th>Til</th>${[1, 2, 3, 4, 5, 6, 7].map(wd => `<th class="n">${U.UGEDAGE_KORT[wd]}</th>`).join('')}<th class="n">Uge</th><th></th></tr></thead><tbody>${sæt.map(x => `<tr><td>${U.fmtDato(x.fra, 'tal')}</td><td>${x.til ? U.fmtDato(x.til, 'tal') : '–'}</td>${[1, 2, 3, 4, 5, 6, 7].map(wd => `<td class="n">${U.fmtVarighed(x.uger[wd] || 0)}</td>`).join('')}<td class="n">${U.fmtVarighed(Object.values(x.uger).reduce((a, b) => a + b, 0))}</td><td class="n"><button class="knap lille fare" data-h="norm-slet" data-fra="${x.fra}">Slet</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+    <h3>Startsaldo</h3>
+    <form data-form="saldo" class="raekke">
+      <div class="felt"><label for="s-dato">Timebalancen beregnes fra</label><input type="date" id="s-dato" value="${U.esc(DATA.indstilling('startsaldo_dato') || NORM.startDato() || '')}" style="width:auto"></div>
+      <div class="felt"><label for="s-min">Startsaldo (fx 4:00 eller -2:30)</label><input id="s-min" value="${U.esc(U.fmtVarighed(NORM.startSaldo()).replace('−', '-'))}" style="width:140px"></div>
+      <button class="knap" type="submit" style="align-self:end">Gem startsaldo</button>
+    </form>
+  </div>
+
+  <div class="kort" id="fravaerstyper"><h2>Fraværstyper</h2>
+    <p class="lille daempet" style="margin:0 0 10px">Vælg, hvordan hver fraværstype påvirker normtid og timebalance. Standardværdierne er et udgangspunkt. Kontrollér dem mod din aftale. Fravær giver aldrig genetillæg.</p>
+    <div class="tabelboks"><table><thead><tr><th>Type</th><th>Virkning</th></tr></thead><tbody>${typer.map(t => `<tr><td>${U.esc(t.navn)}</td><td><select data-ft="${U.esc(t.type)}">${Object.entries(FRAVÆR.EFFEKTER).map(([k, v]) => `<option value="${k}"${t.normtid_effekt === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>
+    <div style="margin-top:10px"><button class="knap" data-h="ft-ny">${ikon('plus')}Ny fraværstype</button></div>
+  </div>
+
+  <div class="kort" id="helligdage"><h2>Helligdage og særlige dage<span class="hoejre">Normtid</span></h2>
+    <p class="lille daempet" style="margin:0 0 10px">Vælg, hvordan dagene påvirker normtiden. Om arbejde på dagene giver genetillæg, vælges i fase 3. Manuelle markeringer af enkelte datoer laves i kalenderen.</p>
+    <div class="raekke" style="margin-bottom:10px"><b>Alle officielle helligdage</b>${valg('_helligdage', hn._helligdage)}<b>Overenskomstbestemte fridage</b>${valg('_overenskomst', hn._overenskomst)}</div>
+    <div class="tabelboks"><table><thead><tr><th>Dag</th><th>${år}</th><th>${år + 1}</th><th>Normtid</th></tr></thead><tbody>
+      ${HELLIG.OFFICIELLE.map(([k, n]) => { const a = HELLIG.automatiske(år).find(x => x.nøgle === k), b = HELLIG.automatiske(år + 1).find(x => x.nøgle === k); return `<tr><td>${U.esc(n)}${k === 'storebededag' ? '<div class="lille daempet">Helligdag til og med 2023</div>' : ''}</td><td>${a ? U.fmtDato(a.dato) : '–'}</td><td>${b ? U.fmtDato(b.dato) : '–'}</td><td>${valg(k, hn[k], true)}</td></tr>`; }).join('')}
+      ${HELLIG.SÆRLIGE.map(([k, n]) => { const a = HELLIG.automatiske(år).find(x => x.nøgle === k), b = HELLIG.automatiske(år + 1).find(x => x.nøgle === k); return `<tr><td>${U.esc(n)} <span class="maerke m-gul">særlig dag</span></td><td>${a ? U.fmtDato(a.dato) : '–'}</td><td>${b ? U.fmtDato(b.dato) : '–'}</td><td><select data-hn="${k}"><option value=""${!hn[k] ? ' selected' : ''}>Normal normtid</option><option value="nul"${hn[k] === 'nul' ? ' selected' : ''}>Normtid 0</option></select></td></tr>`; }).join('')}
+    </tbody></table></div>
+    ${DATA.aktive('Helligdage').length ? `<h3>Manuelle markeringer</h3><table><tbody>${DATA.aktive('Helligdage').sort((a, b) => a.dato.localeCompare(b.dato)).map(r => `<tr><td><button class="linkknap" data-h="aabn-dag" data-dato="${r.dato}">${U.fmtDato(r.dato)}</button></td><td>${U.esc(HELLIG.DAGSTYPER[r.dagstype] || r.dagstype)}</td><td>${U.esc(r.navn || '')}</td><td>${r.normtid_regel === 'nul' ? 'Normtid 0' : r.normtid_regel === 'normal' ? 'Normal normtid' : ''}</td></tr>`).join('')}</tbody></table>` : ''}
+  </div>`;
+  return indstillingerFase1().replace('<p class="lille daempet" style="margin:12px 0 0">Normtid pr. ugedag og startsaldo for timebalancen kommer i fase 2.</p>', '').replace('<div class="kort" id="anledninger">', nye + '<div class="kort" id="anledninger">');
+};
+SKÆRM.efter_indstillinger = async () => {
+  const ind = document.getElementById('indhold');
+  const nf = ind.querySelector('[data-form=normtid]');
+  const felt = wd => ind.querySelector('#n-' + wd);
+  const sum = () => { let s = 0; for (let wd = 1; wd <= 7; wd++) s += U.parseVarighed(felt(wd).value) || 0; ind.querySelector('#n-sum').textContent = U.fmtVarighed(s); };
+  nf.addEventListener('input', sum); sum();
+  nf.onsubmit = e => {
+    e.preventDefault();
+    const uger = {}; for (let wd = 1; wd <= 7; wd++) { const v = felt(wd).value.trim(); const m = v === '' ? 0 : U.parseVarighed(v); if (m == null) return UI.besked(`Normtiden for ${U.UGEDAGE[wd]} kan ikke læses. Skriv fx 7:24 eller 7,4.`, 'fejl'); uger[wd] = m; }
+    const fra = ind.querySelector('#n-fra').value; if (!U.erGyldigDato(fra)) return UI.besked('Vælg en gyldig dato.', 'fejl');
+    NORM.sætRegel(fra, uger);
+    if (!DATA.indstilling('startsaldo_dato')) DATA.sætIndstilling('startsaldo_dato', NORM.startDato());
+    UI.besked(`Normtiden er gemt og gælder fra ${U.fmtDato(fra, 'tal')}.`, 'ok');
+  };
+  ind.querySelector('[data-form=saldo]').onsubmit = e => {
+    e.preventDefault();
+    const d = ind.querySelector('#s-dato').value, v = ind.querySelector('#s-min').value.trim().replace('−', '-');
+    const neg = v.startsWith('-'), m = v.replace(/^[-+]/, '') === '' ? 0 : U.parseVarighed(v.replace(/^[-+]/, ''));
+    if (!U.erGyldigDato(d)) return UI.besked('Vælg en gyldig startdato.', 'fejl');
+    if (m == null) return UI.besked('Startsaldoen kan ikke læses. Skriv fx 4:00 eller -2:30.', 'fejl');
+    DATA.sætIndstilling('startsaldo_dato', d); DATA.sætIndstilling('startsaldo_min', neg ? -m : m);
+    UI.besked('Startsaldoen er gemt.', 'ok');
+  };
+  ind.querySelectorAll('[data-ft]').forEach(s => s.onchange = () => { const t = DATA.tabeller.Fraværstyper.find(x => x.type === s.dataset.ft); if (t) { DATA._log('ret', 'Fraværstyper', t.type, ['normtid_effekt'], t.normtid_effekt, s.value); t.normtid_effekt = s.value; DATA._ændret('fraværstype'); } });
+  ind.querySelectorAll('[data-hn]').forEach(s => s.onchange = () => {
+    let hn = {}; try { hn = JSON.parse(DATA.indstilling('helligdag_normtid') || '{}'); } catch (e) { }
+    if (s.value && s.value !== 'ikke_valgt') hn[s.dataset.hn] = s.value; else delete hn[s.dataset.hn];
+    DATA.sætIndstilling('helligdag_normtid', JSON.stringify(hn));
+  });
+  await efterIndstillingerFase1();
+};
+HANDLINGER['norm-slet'] = async el => {
+  if (!(await UI.bekræft('Slet normtidsregel', `Normtiden, der gælder fra ${U.fmtDato(el.dataset.fra, 'tal')}, slettes. Den forrige regel kommer til at gælde i stedet.`, 'Slet', 'Annullér', true))) return;
+  NORM.sletRegelsæt(el.dataset.fra);
+};
+HANDLINGER['ft-ny'] = async () => {
+  const n = (await UI.spørg('Ny fraværstype', 'Navn'))?.trim(); if (!n) return;
+  const type = n.toLowerCase().replace(/[^a-z0-9æøå]+/g, '_');
+  if (DATA.tabeller.Fraværstyper.some(t => t.type === type)) return UI.besked('Typen findes allerede.', 'advarsel');
+  DATA.tabeller.Fraværstyper.push({ type, navn: n, normtid_effekt: 'reducer', gyldig_fra: null }); DATA._log('opret', 'Fraværstyper', type); DATA._ændret('fraværstype');
+};
+HANDLINGER.mobilmenu = () => {
+  const t = TIMER.aktiv();
+  const { el, luk } = UI.dialog(`<h2>Mere</h2><div class="gitter" style="gap:8px">
+    <button class="knap stor" data-m="${t ? 'timer-stop' : 'timer-start'}">${ikon(t ? 'stop' : 'play')}${t ? 'Stop arbejdstid' : 'Start arbejdstid'}</button>
+    <button class="knap stor" data-m="ny-fravaer">Registrér fravær</button>
+    <a class="knap stor" href="#import">${ikon('import')}Import</a>
+    <a class="knap stor" href="#indstillinger">${ikon('indstillinger')}Indstillinger</a></div>`);
+  el.addEventListener('click', e => { const b = e.target.closest('[data-m],a'); if (!b) return; luk(); if (b.dataset.m) HANDLINGER[b.dataset.m](b); });
+};
+
+/* ================================================================
+   CSV: tegnsæt, separator og parser
+   ================================================================ */
+const CSV = GS.CSV = {
+  dekod(bytes) {
+    if (bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) return { tekst: new TextDecoder('utf-8').decode(bytes.subarray(3)), tegnsæt: 'utf-8' };
+    if (bytes[0] === 0xFF && bytes[1] === 0xFE) return { tekst: new TextDecoder('utf-16le').decode(bytes.subarray(2)), tegnsæt: 'utf-16le' };
+    if (bytes[0] === 0xFE && bytes[1] === 0xFF) return { tekst: new TextDecoder('utf-16be').decode(bytes.subarray(2)), tegnsæt: 'utf-16be' };
+    try { return { tekst: new TextDecoder('utf-8', { fatal: true }).decode(bytes), tegnsæt: 'utf-8' }; }
+    catch (e) { return { tekst: new TextDecoder('windows-1252').decode(bytes), tegnsæt: 'windows-1252' }; }
+  },
+  dekodSom(bytes, tegnsæt) {
+    let b = bytes;
+    if (tegnsæt === 'utf-8' && b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF) b = b.subarray(3);
+    if (tegnsæt.startsWith('utf-16') && (b[0] === 0xFF || b[0] === 0xFE)) b = b.subarray(2);
+    return new TextDecoder(tegnsæt).decode(b);
+  },
+  parse(tekst, sep) {
+    const rækker = []; let række = [], felt = '', i = 0, iCitat = false;
+    const n = tekst.length;
+    while (i < n) {
+      const c = tekst[i];
+      if (iCitat) {
+        if (c === '"') { if (tekst[i + 1] === '"') { felt += '"'; i += 2; continue; } iCitat = false; i++; continue; }
+        felt += c; i++; continue;
+      }
+      if (c === '"' && felt === '') { iCitat = true; i++; continue; }
+      if (c === sep) { række.push(felt); felt = ''; i++; continue; }
+      if (c === '\r' || c === '\n') { række.push(felt); rækker.push(række); række = []; felt = ''; if (c === '\r' && tekst[i + 1] === '\n') i++; i++; continue; }
+      felt += c; i++;
+    }
+    if (felt !== '' || række.length) { række.push(felt); rækker.push(række); }
+    return rækker.filter(r => r.some(v => v.trim() !== ''));
+  },
+  separator(tekst) {
+    const linjer = tekst.split(/\r?\n/).filter(l => l.trim()).slice(0, 10);
+    let bedst = ',', score = -1;
+    for (const sep of [';', '\t', ',', '|']) {
+      const antal = linjer.map(l => CSV.parse(l, sep)[0]?.length || 0);
+      if (!antal.length || antal[0] < 2) continue;
+      const ens = antal.filter(a => a === antal[0]).length / antal.length;
+      const s = ens * 100 + antal[0];
+      if (s > score) { score = s; bedst = sep; }
+    }
+    return bedst;
+  },
+};
+
+/* ================================================================
+   CSV-IMPORT
+   ================================================================ */
+const IMPORT = GS.IMPORT = (() => {
+  const FELTER = {
+    '': { navn: 'Ignorér', syn: [] },
+    dato: { navn: 'Dato', syn: ['dato', 'date', 'dag', 'day', 'arbejdsdato', 'workdate'] },
+    start_dato: { navn: 'Startdato', syn: ['startdato', 'startdate', 'fradato', 'datefrom', 'fromdate'] },
+    slut_dato: { navn: 'Slutdato', syn: ['slutdato', 'enddate', 'tildato', 'stopdate', 'dateto', 'todate'] },
+    start_tid: { navn: 'Starttidspunkt', syn: ['starttid', 'starttime', 'start', 'fra', 'from', 'begin', 'mødetid', 'starttidspunkt', 'timein', 'ind', 'clockin'] },
+    slut_tid: { navn: 'Sluttidspunkt', syn: ['sluttid', 'endtime', 'slut', 'til', 'to', 'end', 'stop', 'sluttidspunkt', 'timeout', 'ud', 'clockout'] },
+    varighed: { navn: 'Samlet arbejdstid', syn: ['varighed', 'duration', 'arbejdstid', 'timer', 'hours', 'tid', 'total', 'antaltimer', 'totaltime', 'worktime', 'durationh', 'durationdecimal'] },
+    pause: { navn: 'Pause', syn: ['pause', 'break', 'frokost', 'breakminutes', 'pauseminutter', 'pausemin', 'lunch', 'breaks'] },
+    anledning: { navn: 'Anledning', syn: ['anledning', 'aktivitet', 'activity', 'project', 'projekt', 'opgave', 'task', 'client', 'kunde'] },
+    bemaerkning: { navn: 'Bemærkning', syn: ['bemærkning', 'bemaerkning', 'beskrivelse', 'description', 'notes', 'note', 'noter', 'kommentar', 'comment'] },
+    arbejdstype: { navn: 'Arbejdstype', syn: ['arbejdstype', 'worktype', 'kategori', 'category', 'type'] },
+    fravær: { navn: 'Fravær', syn: ['fravær', 'fravaer', 'absence', 'fraværstype', 'absencetype', 'leave'] },
+    konstitution: { navn: 'Konstitution', syn: ['konstitution', 'konstitueret', 'acting'] },
+    ekstern_id: { navn: 'Eksternt id', syn: ['id', 'eksterntid', 'entryid', 'uuid', 'registreringsid', 'timeentryid', 'nr'] },
+  };
+  const norm = s => String(s || '').toLowerCase().replace(/[\s._\-()\/]+/g, '').replace(/[:]/g, '');
+  function autoMatch(hoveder) {
+    const brugt = new Set();
+    return hoveder.map(h => {
+      const n = norm(h);
+      for (const [k, f] of Object.entries(FELTER)) if (k && !brugt.has(k) && f.syn.includes(n)) { brugt.add(k); return k; }
+      for (const [k, f] of Object.entries(FELTER)) if (k && !brugt.has(k) && f.syn.some(s => s.length > 3 && n.startsWith(s))) { brugt.add(k); return k; }
+      return '';
+    });
+  }
+  const signatur = hoveder => hoveder.map(norm).join('|');
+
+  /* Datoer: dmy (dansk), ymd (ISO) og mdy (amerikansk) */
+  const datoDele = v => { const m = String(v).trim().match(/^(\d{1,4})[-./](\d{1,2})[-./](\d{1,4})/); return m ? [m[1], m[2], m[3]] : null; };
+  function datoSom(v, fmt) {
+    const p = datoDele(v); if (!p) return null;
+    let y, m, d;
+    if (p[0].length === 4) [y, m, d] = p;
+    else if (fmt === 'mdy') [m, d, y] = p;
+    else if (fmt === 'ymd') return null;
+    else [d, m, y] = p;
+    if (String(y).length === 2) y = '20' + y;
+    const r = y + '-' + U.pad(m) + '-' + U.pad(d);
+    return U.erGyldigDato(r) ? r : null;
+  }
+  function analyserDatoer(værdier) {
+    const v = værdier.filter(x => x && datoDele(x));
+    if (!v.length) return { format: 'dmy', tvetydig: false };
+    if (v.every(x => datoDele(x)[0].length === 4)) return { format: 'ymd', tvetydig: false };
+    // Punktum og bindestreg bruges til dansk dag-måned-år. Kun skråstreg kan være amerikansk
+    if (!v.some(x => /^\d{1,2}\/\d{1,2}\//.test(String(x).trim()))) return { format: 'dmy', tvetydig: false };
+    const dmy = v.every(x => datoSom(x, 'dmy')), mdy = v.every(x => datoSom(x, 'mdy'));
+    if (dmy && !mdy) return { format: 'dmy', tvetydig: false };
+    if (mdy && !dmy) return { format: 'mdy', tvetydig: false };
+    return { format: 'dmy', tvetydig: dmy && mdy };
+  }
+  /** Celle med dato og/eller tid: '2026-12-14 09:00', '14-12-2026T09:00:00', '09:00' */
+  function datoTid(v, fmt) {
+    const s = String(v || '').trim(); if (!s) return {};
+    const m = s.match(/^(\S+?)(?:[ T]+(\d{1,2}[:.]\d{2}(?:[:.]\d{2})?))?$/);
+    if (m && datoDele(m[1])) return { dato: datoSom(m[1], fmt), datoRå: m[1], tid: m[2] ? U.parseTid(m[2]) : null };
+    return { tid: U.parseTid(s), tidRå: s };
+  }
+  function varighed(v, fmt) {
+    const s = String(v || '').trim(); if (!s) return null;
+    if (fmt === 'minutter') { const n = Number(s.replace(',', '.')); return isNaN(n) ? null : Math.round(n); }
+    if (/^\d+:\d{2}(:\d{2})?$/.test(s)) { const [h, m] = s.split(':'); return +h * 60 + +m; }
+    const n = Number(s.replace(/\s/g, '').replace(',', '.'));
+    return isNaN(n) ? null : Math.round(n * 60);
+  }
+  function pause(v, fmt) {
+    const s = String(v || '').trim(); if (!s) return null;
+    if (/:/.test(s)) return varighed(s, 'timer');
+    const n = Number(s.replace(',', '.')); if (isNaN(n)) return undefined;
+    return fmt === 'timer' ? Math.round(n * 60) : Math.round(n);
+  }
+  const FRAVÆR_SYN = { ferie: ['ferie', 'vacation', 'holiday', 'leave'], sygdom: ['sygdom', 'syg', 'sick', 'sickness', 'illness'], afspadsering: ['afspadsering', 'afsp', 'timeoff', 'toil'], kursus: ['kursus', 'course', 'training'], feriefridag: ['feriefridag'], omsorgsdag: ['omsorgsdag'] };
+  function fraværstype(v) {
+    const n = norm(v); if (!n) return null;
+    for (const t of FRAVÆR.typer()) if (norm(t.type) === n || norm(t.navn) === n) return t.type;
+    for (const [t, syn] of Object.entries(FRAVÆR_SYN)) if (syn.includes(n)) return t;
+    return undefined;
+  }
+
+  let tilstand = null;
+  async function indlæs(fil) {
+    const bytes = new Uint8Array(await fil.arrayBuffer());
+    if (bytes.length > 10 * 1024 * 1024) throw new Error('Filen er for stor (over 10 MB).');
+    return læsBytes(bytes, fil.name);
+  }
+  async function læsBytes(bytes, navn) {
+    const { tekst, tegnsæt } = CSV.dekod(bytes);
+    const t = { filnavn: navn, bytes, hash: await U.sha256(bytes), tegnsæt, sep: CSV.separator(tekst), datoformat: 'auto', varighedsformat: 'auto', pauseformat: 'minutter', standard: { anledning: '', arbejdstype: '' }, dubletValg: 'spring', rækkeValg: {}, datoBekræftet: false, profil: null, profilNavn: '', resultat: null };
+    tilstand = t;
+    opdelt(t, tekst);
+    const tidligere = DATA.aktive('Importhistorik').find(h => h.fil_hash === t.hash && !h.fortrudt);
+    if (tidligere) t.tidligere = tidligere;
+    return t;
+  }
+  function opdelt(t, tekst = CSV.dekodSom(t.bytes, t.tegnsæt)) {
+    const r = CSV.parse(tekst, t.sep);
+    t.hoveder = (r[0] || []).map(h => h.trim());
+    t.data = r.slice(1);
+    const sig = signatur(t.hoveder);
+    const prof = DATA.aktive('Importprofiler').find(p => p.signatur === sig);
+    if (prof && t.profil !== prof.id) {
+      t.profil = prof.id; t.profilNavn = prof.navn;
+      try { t.match = JSON.parse(prof.kolonnematch); } catch (e) { t.match = autoMatch(t.hoveder); }
+      if (prof.datoformat) { t.datoformat = prof.datoformat; t.datoBekræftet = true; }
+      if (prof.varighedsformat) t.varighedsformat = prof.varighedsformat;
+      if (prof.tidsformat) t.pauseformat = prof.tidsformat;
+      try { Object.assign(t.standard, JSON.parse(prof.standardvaerdier || '{}')); } catch (e) { }
+    } else if (!t.match || t.match.length !== t.hoveder.length) t.match = autoMatch(t.hoveder);
+  }
+  function kolonne(t, felt) { return t.match.indexOf(felt); }
+  function datoformat(t) {
+    if (t.datoformat !== 'auto') return { format: t.datoformat, tvetydig: false };
+    const vals = [];
+    for (const f of ['dato', 'start_dato', 'slut_dato', 'start_tid', 'slut_tid']) { const i = kolonne(t, f); if (i >= 0) for (const r of t.data) { const v = datoTid(r[i], 'dmy'); if (v.datoRå) vals.push(v.datoRå); } }
+    return analyserDatoer(vals);
+  }
+
+  /** Bygger forhåndsvisning med status for hver række */
+  function byg(t = tilstand) {
+    const df = datoformat(t);
+    const fmt = df.format;
+    const get = (r, f) => { const i = kolonne(t, f); return i >= 0 ? String(r[i] ?? '').trim() : ''; };
+    const eks = DATA.aktive('Arbejdstid');
+    const eksFra = DATA.aktive('Fravær');
+    const efterId = new Map(eks.filter(e => e.ekstern_id).map(e => [e.ekstern_id, e]));
+    const efterTid = new Map(eks.filter(e => e.start_tid).map(e => [e.dato + '|' + e.start_tid + '|' + e.slut_tid, e]));
+    const efterVar = new Map(eks.filter(e => !e.start_tid).map(e => [e.dato + '|' + e.varighed_min + '|' + (e.anledning || ''), e]));
+    const set = new Set();
+    const intervaller = eks.map(e => BEREGN.interval(e)).filter(Boolean);
+    const ud = [];
+    t.data.forEach((r, i) => {
+      const x = { nr: i + 2, fejl: [], adv: [], status: 'ny' };
+      const dF = datoTid(get(r, 'dato'), fmt), sd = datoTid(get(r, 'start_dato'), fmt), ed = datoTid(get(r, 'slut_dato'), fmt);
+      const st = datoTid(get(r, 'start_tid'), fmt), sl = datoTid(get(r, 'slut_tid'), fmt);
+      const dato = dF.dato || sd.dato || st.dato || null;
+      if (!dato) x.fejl.push(get(r, 'dato') || get(r, 'start_dato') ? `Ugyldig dato "${get(r, 'dato') || get(r, 'start_dato')}".` : 'Rækken mangler en dato.');
+      if ((get(r, 'start_tid') && !st.tid && !st.dato) || (st.tidRå && !st.tid)) x.fejl.push(`Starttidspunktet "${get(r, 'start_tid')}" kan ikke læses.`);
+      if ((get(r, 'slut_tid') && !sl.tid && !sl.dato) || (sl.tidRå && !sl.tid)) x.fejl.push(`Sluttidspunktet "${get(r, 'slut_tid')}" kan ikke læses.`);
+      const varRå = get(r, 'varighed'), var_ = varighed(varRå, t.varighedsformat === 'auto' ? 'timer' : t.varighedsformat);
+      if (varRå && var_ == null) x.fejl.push(`Varigheden "${varRå}" kan ikke læses.`);
+      const pRå = get(r, 'pause'), p = pause(pRå, t.pauseformat);
+      if (pRå && p === undefined) x.fejl.push(`Pausen "${pRå}" kan ikke læses.`);
+      const anl = get(r, 'anledning') || t.standard.anledning || null;
+      const bem = get(r, 'bemaerkning') || null;
+      const type = get(r, 'arbejdstype') || t.standard.arbejdstype || null;
+      const kRå = get(r, 'konstitution').toLowerCase();
+      const konst = ['ja', 'j', 'x', '1', 'true', 'yes', 'sand'].includes(kRå);
+      const eid = get(r, 'ekstern_id') || null;
+      const fRå = get(r, 'fravær');
+      const ftype = fRå ? fraværstype(fRå) : null;
+      if (fRå && ftype === undefined) x.fejl.push(`Ukendt fraværstype "${fRå}".`);
+      if (x.fejl.length) { x.status = 'fejl'; ud.push(x); return; }
+      x.dato = dato;
+      if (ftype) {
+        const min = st.tid && sl.tid ? null : var_;
+        x.fravær = { dato, type: ftype, hel_dag: !min && !(st.tid && sl.tid), minutter: min, bemaerkning: bem };
+        if (st.tid && sl.tid) { const a = { dato, start_dato: dato, start_tid: st.tid, slut_dato: sl.tid < st.tid ? U.datoPlus(dato, 1) : dato, slut_tid: sl.tid }; x.fravær.minutter = BEREGN.brutto(a); x.fravær.hel_dag = false; }
+        const nøgle = 'F|' + dato + '|' + ftype;
+        if (eksFra.some(f => f.dato === dato && f.type === ftype)) { x.status = 'dublet'; x.adv.push('Fraværet findes allerede.'); x.matchFravær = eksFra.find(f => f.dato === dato && f.type === ftype).id; }
+        else if (set.has(nøgle)) { x.status = 'dublet'; x.adv.push('Samme fravær står flere gange i filen.'); }
+        set.add(nøgle);
+        ud.push(x); return;
+      }
+      const a = { dato, start_dato: dato, start_tid: null, slut_dato: null, slut_tid: null, varighed_min: null, pause_min: p || null, anledning: anl, bemaerkning: bem, arbejdstype: type, konstitution: konst, ekstern_id: eid, mangler_tider: false };
+      if (st.tid && sl.tid) {
+        const slutDato = ed.dato || sl.dato || (U.tidTilMin(sl.tid) < U.tidTilMin(st.tid) ? U.datoPlus(dato, 1) : dato);
+        Object.assign(a, { start_dato: sd.dato || st.dato || dato, start_tid: st.tid, slut_dato: slutDato, slut_tid: sl.tid });
+        a.start_offset = TID.offsetFor(a.start_dato, a.start_tid); a.slut_offset = TID.offsetFor(a.slut_dato, a.slut_tid);
+        const b = BEREGN.brutto(a);
+        if (b <= 0) { x.fejl.push('Sluttidspunktet er ikke efter starttidspunktet.'); x.status = 'fejl'; ud.push(x); return; }
+        if (b > 24 * 60) x.adv.push('Perioden er længere end 24 timer.');
+        if (var_ != null && Math.abs(var_ - (b - (p || 0))) > 1 && Math.abs(var_ - b) > 1) x.adv.push(`Varigheden i filen (${U.fmtVarighed(var_)}) passer ikke med tidspunkterne (${U.fmtVarighed(b - (p || 0))}).`);
+      } else if (var_ != null && var_ > 0) {
+        Object.assign(a, { varighed_min: var_, mangler_tider: true });
+        x.adv.push('Kun samlet arbejdstid. Der mangler oplysninger til automatisk beregning af genetillæg.');
+        if (st.tid || sl.tid) x.adv.push('Kun ét af tidspunkterne er angivet. Appen gætter ikke det andet.');
+      } else { x.fejl.push(st.tid || sl.tid ? 'Registreringen mangler start- eller sluttidspunkt og har ingen varighed.' : 'Rækken har hverken tidspunkter eller varighed.'); x.status = 'fejl'; ud.push(x); return; }
+      a.effektiv_min = BEREGN.effektiv(a, []);
+      x.arbejde = a;
+      const tidNøgle = a.start_tid ? a.dato + '|' + a.start_tid + '|' + a.slut_tid : a.dato + '|' + a.varighed_min + '|' + (a.anledning || '');
+      const match = (eid && efterId.get(eid)) || (a.start_tid ? efterTid.get(tidNøgle) : efterVar.get(tidNøgle));
+      if (match) { x.status = 'dublet'; x.match = match.id; x.adv.unshift(eid && efterId.get(eid) ? 'Samme eksterne id findes allerede.' : 'En registrering med samme dato og tider findes allerede.'); }
+      else if (set.has(tidNøgle) || (eid && set.has('E|' + eid))) { x.status = 'dublet'; x.adv.unshift('Samme registrering står flere gange i filen.'); }
+      else {
+        const iv = BEREGN.interval(a);
+        if (iv && intervaller.some(o => o[0] < iv[1] && iv[0] < o[1])) { x.status = 'overlap'; x.adv.unshift('Overlapper en eksisterende registrering eller en anden række i filen.'); }
+        if (iv) intervaller.push(iv);
+      }
+      set.add(tidNøgle); if (eid) set.add('E|' + eid);
+      if (x.status === 'ny' && x.adv.length) x.status = 'kontrol';
+      ud.push(x);
+    });
+    return { rækker: ud, datoformat: df };
+  }
+
+  async function udfør(t = tilstand) {
+    const { rækker, datoformat: df } = byg(t);
+    if (df.tvetydig && !t.datoBekræftet) throw new Error('Datoformatet er tvetydigt. Bekræft datoformatet, før du importerer.');
+    const før = await DATA.tilBytes();
+    await BACKUP.gemLokal(før.bytes, DATA.adapter?.navn, 'Før CSV-import');
+    const importId = U.id('imp');
+    const rap = { nye: 0, opdaterede: 0, dubletter: 0, overlap: 0, fejl: 0, kontrol: 0, fravær: 0, importId };
+    for (const x of rækker) {
+      if (x.status === 'fejl') { rap.fejl++; continue; }
+      const valg = x.status === 'dublet' ? (t.rækkeValg[x.nr] || t.dubletValg) : 'ny';
+      if (valg === 'spring') { rap.dubletter++; continue; }
+      if (x.fravær) {
+        if (valg === 'opdater' && x.matchFravær) { DATA.ret('Fravær', x.matchFravær, x.fravær); rap.opdaterede++; }
+        else { DATA.opret('Fravær', { ...x.fravær, import_id: importId }); rap.fravær++; rap.nye++; }
+        continue;
+      }
+      if (valg === 'opdater' && x.match) {
+        const { dato, ...rest } = x.arbejde;
+        DATA.ret('Arbejdstid', x.match, { ...rest, dato });
+        rap.opdaterede++; continue;
+      }
+      DATA.opret('Arbejdstid', { ...x.arbejde, kilde: 'import', import_id: importId });
+      if (x.arbejde.anledning) DATA.brugAnledning(x.arbejde.anledning);
+      rap.nye++;
+      if (x.status === 'overlap') rap.overlap++;
+      if (x.status === 'kontrol') rap.kontrol++;
+    }
+    DATA.opret('Importhistorik', { id: importId, filnavn: t.filnavn, fil_hash: t.hash, importeret: TID.nuISO(), profil_id: t.profil, nye: rap.nye, opdaterede: rap.opdaterede, dubletter: rap.dubletter, overlap: rap.overlap, fejl: rap.fejl, kontrol: rap.kontrol });
+    if (t.profilNavn && t.profilNavn.trim()) {
+      const data = { navn: t.profilNavn.trim(), signatur: signatur(t.hoveder), separator: t.sep, tegnsaet: t.tegnsæt, datoformat: df.format, tidsformat: t.pauseformat, varighedsformat: t.varighedsformat, kolonnematch: JSON.stringify(t.match), standardvaerdier: JSON.stringify(t.standard) };
+      const eks = DATA.aktive('Importprofiler').find(p => p.id === t.profil || p.signatur === data.signatur);
+      if (eks) DATA.ret('Importprofiler', eks.id, data); else t.profil = DATA.opret('Importprofiler', data).id;
+    }
+    t.resultat = rap;
+    return rap;
+  }
+  /** Fortryder en import. Rækker, der er ændret siden, slettes kun med medÆndrede */
+  function fortryd(importId, medÆndrede = false) {
+    const rk = [...DATA.aktive('Arbejdstid').map(r => ['Arbejdstid', r]), ...DATA.aktive('Fravær').map(r => ['Fravær', r])].filter(([, r]) => r.import_id === importId);
+    const ændrede = rk.filter(([, r]) => (r.version || 1) > 1);
+    if (ændrede.length && !medÆndrede) return { ændrede: ændrede.length, slettet: 0 };
+    for (const [ark, r] of rk) { DATA.slet(ark, r.id); for (const p of ark === 'Arbejdstid' ? REG.pauser(r.id) : []) DATA.slet('Pauser', p.id); }
+    DATA.ret('Importhistorik', importId, { fortrudt: TID.nuISO() });
+    return { ændrede: ændrede.length, slettet: rk.length };
+  }
+  return { FELTER, autoMatch, signatur, analyserDatoer, datoSom, datoTid, varighed, fraværstype, indlæs, læsBytes, opdelt, byg, udfør, fortryd, tilstand: () => tilstand, nulstil: () => { tilstand = null; } };
+})();
+
+/* ---------- Importskærm ---------- */
+const STATUSMÆRKE = { ny: ['Ny', 'm-ok'], kontrol: ['Kræver kontrol', 'm-gul'], overlap: ['Overlap', 'm-orange'], dublet: ['Dublet', 'm-blaa'], fejl: ['Fejl', 'm-roed'] };
+SKÆRM.import = () => {
+  const t = IMPORT.tilstand();
+  const hist = DATA.aktive('Importhistorik').slice().sort((a, b) => String(b.importeret).localeCompare(String(a.importeret)));
+  const historik = `<div class="kort"><h2>Importhistorik</h2>${hist.length ? `<div class="tabelboks"><table><thead><tr><th>Tidspunkt</th><th>Fil</th><th class="n">Nye</th><th class="n">Opdaterede</th><th class="n">Dubletter</th><th class="n">Fejl</th><th></th></tr></thead><tbody>${hist.map(h => `<tr><td>${U.esc(U.fmtTidspunkt(h.importeret))}</td><td>${U.esc(h.filnavn || '')}</td><td class="n">${h.nye ?? 0}</td><td class="n">${h.opdaterede ?? 0}</td><td class="n">${h.dubletter ?? 0}</td><td class="n">${h.fejl ?? 0}</td><td class="n">${h.fortrudt ? `<span class="maerke m-graa">Fortrudt ${U.esc(U.fmtTidspunkt(h.fortrudt))}</span>` : `<button class="knap lille" data-h="import-fortryd" data-id="${h.id}">Fortryd</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="daempet" style="margin:0">Ingen importer endnu.</p>'}</div>`;
+  if (!t) return `<div class="kort"><h2>Importér arbejdstid fra CSV</h2>
+    <p style="margin:0 0 12px" class="daempet">Importen virker med CSV-filer fra de fleste tidsregistreringssystemer: komma-, semikolon- eller tabulatorsepareret, UTF-8 eller dansk Windows-tegnsæt, danske og engelske kolonnenavne. Du ser altid en forhåndsvisning, før noget gemmes, og der tages backup først.</p>
+    <label class="knap primaer stor">${ikon('import')}Vælg CSV-fil<input type="file" accept=".csv,.txt,.tsv,text/csv" class="sr" data-csv></label></div>${historik}`;
+  if (t.resultat) {
+    const r = t.resultat;
+    return `<div class="kort"><h2>Importen er gennemført</h2>
+      <div class="gitter g4"><div><div class="etiket">Nye registreringer</div><div class="tal">${r.nye}</div>${r.fravær ? `<div class="lille daempet">heraf ${r.fravær} fravær</div>` : ''}</div><div><div class="etiket">Opdaterede</div><div class="tal">${r.opdaterede}</div></div><div><div class="etiket">Dubletter sprunget over</div><div class="tal">${r.dubletter}</div></div><div><div class="etiket">Fejl (ikke importeret)</div><div class="tal">${r.fejl}</div></div></div>
+      ${r.overlap || r.kontrol ? `<div style="margin-top:12px">${advarselBoks(`${r.overlap} registrering(er) overlapper, og ${r.kontrol} kræver manuel kontrol. De er markeret i arbejdstidsoversigten.`)}</div>` : ''}
+      <div class="raekke" style="margin-top:14px"><a class="knap primaer" href="#arbejdstid">Se arbejdstid</a><button class="knap" data-h="import-ny">Importér en fil mere</button><button class="knap fare" data-h="import-fortryd" data-id="${r.importId}">Fortryd importen</button></div></div>${historik}`;
+  }
+  const { rækker, datoformat: df } = IMPORT.byg(t);
+  const tæl = s => rækker.filter(x => x.status === s).length;
+  const eksempler = i => [...new Set(t.data.slice(0, 20).map(r => (r[i] || '').trim()).filter(Boolean))].slice(0, 3);
+  const importerbare = rækker.filter(x => x.status !== 'fejl' && !(x.status === 'dublet' && (t.rækkeValg[x.nr] || t.dubletValg) === 'spring')).length;
+  const blokeret = (df.tvetydig && !t.datoBekræftet) || !importerbare;
+  return `
+  <div class="kort"><h2>1. Fil<button class="linkknap hoejre" data-h="import-ny">Vælg en anden fil</button></h2>
+    <div class="raekke">
+      <div><div class="etiket">Fil</div><b>${U.esc(t.filnavn)}</b> · ${t.data.length} rækker</div>
+      <div class="felt"><label for="c-tegn">Tegnsæt</label><select id="c-tegn">${[['utf-8', 'UTF-8'], ['windows-1252', 'Windows (dansk)'], ['iso-8859-1', 'ISO-8859-1'], ['utf-16le', 'UTF-16']].map(([v, n]) => `<option value="${v}"${t.tegnsæt === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+      <div class="felt"><label for="c-sep">Separator</label><select id="c-sep">${[[';', 'Semikolon ;'], [',', 'Komma ,'], ['\t', 'Tabulator'], ['|', 'Lodret streg |']].map(([v, n]) => `<option value="${U.esc(v)}"${t.sep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+      ${t.profilNavn && t.profil ? `<span class="maerke m-ok">Importprofil genkendt: ${U.esc(t.profilNavn)}</span>` : ''}
+    </div>
+    ${t.tidligere ? `<div style="margin-top:10px">${advarselBoks(`Den samme fil blev importeret ${U.esc(U.fmtTidspunkt(t.tidligere.importeret))}. Registreringer, der allerede findes, vises som dubletter.`)}</div>` : ''}
+  </div>
+  <div class="kort"><h2>2. Kolonner og formater</h2>
+    <div class="tabelboks"><table><thead><tr><th>Kolonne i filen</th><th>Eksempler</th><th>Bruges som</th></tr></thead><tbody>
+      ${t.hoveder.map((h, i) => `<tr><td><b>${U.esc(h || '(uden navn)')}</b></td><td class="lille daempet">${eksempler(i).map(U.esc).join(' · ')}</td><td><select data-match="${i}">${Object.entries(IMPORT.FELTER).map(([k, f]) => `<option value="${k}"${t.match[i] === k ? ' selected' : ''}>${f.navn}</option>`).join('')}</select></td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="raekke" style="margin-top:12px">
+      <div class="felt"><label for="c-dato">Datoformat</label><select id="c-dato">${[['auto', `Automatisk (${{ dmy: 'dag-måned-år', ymd: 'år-måned-dag', mdy: 'måned/dag/år' }[df.format]})`], ['dmy', 'Dag-måned-år (14-12-2026)'], ['ymd', 'År-måned-dag (2026-12-14)'], ['mdy', 'Måned/dag/år (12/14/2026)']].map(([v, n]) => `<option value="${v}"${t.datoformat === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+      <div class="felt"><label for="c-var">Samlet arbejdstid er angivet i</label><select id="c-var">${[['auto', 'Timer (7,5 eller 7:30)'], ['minutter', 'Minutter (450)']].map(([v, n]) => `<option value="${v}"${t.varighedsformat === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+      <div class="felt"><label for="c-pause">Pause er angivet i</label><select id="c-pause">${[['minutter', 'Minutter (30)'], ['timer', 'Timer (0,5)']].map(([v, n]) => `<option value="${v}"${t.pauseformat === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+      <div class="felt"><label for="c-anl">Anledning, hvis tom</label><input id="c-anl" list="c-anl-liste" value="${U.esc(t.standard.anledning || '')}"><datalist id="c-anl-liste">${DATA.anledninger().map(a => `<option value="${U.esc(a.navn)}">`).join('')}</datalist></div>
+    </div>
+    ${df.tvetydig ? `<div style="margin-top:10px">${advarselBoks(`<b>Datoformatet er tvetydigt.</b> Alle datoer i filen kan læses både som dag-måned og måned-dag. Appen bruger ${t.datoformat === 'mdy' ? 'måned/dag/år' : 'dag-måned-år'}. <label class="afkryds" style="margin-top:6px"><input type="checkbox" id="c-datobekraeft"${t.datoBekræftet ? ' checked' : ''}> Jeg har kontrolleret datoerne i forhåndsvisningen</label>`)}</div>` : ''}
+  </div>
+  <div class="kort"><h2>3. Forhåndsvisning</h2>
+    <div class="raekke tæt" style="margin-bottom:10px">${Object.entries(STATUSMÆRKE).map(([k, [n, kl]]) => `<span class="maerke ${kl}">${n}: ${tæl(k)}</span>`).join('')}</div>
+    ${tæl('dublet') ? `<div class="raekke" style="margin-bottom:10px"><div class="felt"><label for="c-dublet">Dubletter</label><select id="c-dublet">${[['spring', 'Spring dubletter over'], ['opdater', 'Opdatér eksisterende registrering'], ['behold', 'Behold begge']].map(([v, n]) => `<option value="${v}"${t.dubletValg === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div><span class="lille daempet">Du kan også vælge for den enkelte række.</span></div>` : ''}
+    <div class="tabelboks" style="max-height:520px;overflow:auto"><table><thead><tr><th>Række</th><th>Status</th><th>Dato</th><th>Start</th><th>Slut</th><th class="n">Effektiv</th><th>Anledning / fravær</th><th>Bemærkninger</th></tr></thead><tbody>
+      ${rækker.slice(0, 500).map(x => {
+        const [n, kl] = STATUSMÆRKE[x.status];
+        const a = x.arbejde, f = x.fravær;
+        return `<tr><td class="n">${x.nr}</td><td><span class="maerke ${kl}">${n}</span>${x.status === 'dublet' ? `<div><select data-raekke="${x.nr}" style="margin-top:4px;min-height:28px;padding:2px 6px;font-size:12px"><option value="">Som valgt ovenfor</option><option value="spring"${t.rækkeValg[x.nr] === 'spring' ? ' selected' : ''}>Spring over</option><option value="opdater"${t.rækkeValg[x.nr] === 'opdater' ? ' selected' : ''}>Opdatér</option><option value="behold"${t.rækkeValg[x.nr] === 'behold' ? ' selected' : ''}>Behold begge</option></select></div>` : ''}</td>
+          <td style="white-space:nowrap">${x.dato ? U.fmtDato(x.dato) : ''}</td><td>${a ? U.fmtTid(a.start_tid) : ''}</td><td>${a ? U.fmtTid(a.slut_tid) + (a.slut_dato && a.slut_dato !== a.dato ? ' <span class="lille daempet">+1</span>' : '') : ''}</td>
+          <td class="n">${a ? U.fmtVarighed(a.effektiv_min) : f && !f.hel_dag ? U.fmtVarighed(f.minutter) : ''}</td>
+          <td>${a ? U.esc(a.anledning || '') : f ? `<span class="maerke m-ok">${U.esc(FRAVÆR.navn(f.type))}</span>${f.hel_dag ? ' hel dag' : ''}` : ''}</td>
+          <td class="lille">${[...x.fejl.map(e => `<div style="color:var(--roed)">${U.esc(e)}</div>`), ...x.adv.map(e => `<div class="daempet">${U.esc(e)}</div>`)].join('')}</td></tr>`;
+      }).join('')}
+    </tbody></table></div>
+    ${rækker.length > 500 ? `<p class="lille daempet">Viser de første 500 af ${rækker.length} rækker. Alle rækker importeres.</p>` : ''}
+  </div>
+  <div class="kort"><h2>4. Godkend</h2>
+    <div class="raekke">
+      <div class="felt"><label for="c-profil">Gem kolonnematch som importprofil (valgfrit)</label><input id="c-profil" placeholder="fx Tidsregistrering fra arbejdet" value="${U.esc(t.profilNavn || '')}" style="width:300px"></div>
+      <button class="knap primaer stor" data-h="import-udfoer"${blokeret ? ' disabled' : ''}>Importér ${importerbare} række${importerbare === 1 ? '' : 'r'}</button>
+      <button class="knap" data-h="import-ny">Annullér</button>
+    </div>
+    <p class="lille daempet" style="margin:10px 0 0">Der tages en backup af arbejdstidsfilen, før importen gemmes. Importen kan fortrydes bagefter.</p>
+  </div>${historik}`;
+};
+SKÆRM.efter_import = () => {
+  const t = IMPORT.tilstand();
+  const ind = document.getElementById('indhold');
+  const fil = ind.querySelector('[data-csv]');
+  if (fil) fil.onchange = async () => { try { await IMPORT.indlæs(fil.files[0]); UI.tegn(); } catch (e) { UI.besked(e.message, 'fejl'); } };
+  if (!t || t.resultat) return;
+  const på = (sel, fn) => { const e = ind.querySelector(sel); if (e) e.onchange = () => { fn(e); UI.tegn(); }; };
+  på('#c-tegn', e => { t.tegnsæt = e.value; IMPORT.opdelt(t); });
+  på('#c-sep', e => { t.sep = e.value; t.match = null; t.profil = null; IMPORT.opdelt(t); });
+  på('#c-dato', e => { t.datoformat = e.value; t.datoBekræftet = e.value !== 'auto'; });
+  på('#c-var', e => { t.varighedsformat = e.value; });
+  på('#c-pause', e => { t.pauseformat = e.value; });
+  på('#c-anl', e => { t.standard.anledning = e.value.trim(); });
+  på('#c-dublet', e => { t.dubletValg = e.value; });
+  på('#c-datobekraeft', e => { t.datoBekræftet = e.checked; });
+  ind.querySelectorAll('[data-match]').forEach(s => s.onchange = () => { const k = s.value; if (k) t.match = t.match.map(m => m === k ? '' : m); t.match[+s.dataset.match] = k; UI.tegn(); });
+  ind.querySelectorAll('[data-raekke]').forEach(s => s.onchange = () => { if (s.value) t.rækkeValg[s.dataset.raekke] = s.value; else delete t.rækkeValg[s.dataset.raekke]; UI.tegn(); });
+  const p = ind.querySelector('#c-profil'); if (p) p.oninput = () => { t.profilNavn = p.value; };
+};
+HANDLINGER['import-ny'] = () => { IMPORT.nulstil(); UI.tegn(); };
+HANDLINGER['import-udfoer'] = async () => {
+  const r = await IMPORT.udfør();
+  UI.besked(`${r.nye} registreringer er importeret.`, 'ok');
+  UI.tegn();
+};
+HANDLINGER['import-fortryd'] = async el => {
+  const id = el.dataset.id;
+  const h = DATA.find('Importhistorik', id);
+  if (!(await UI.bekræft('Fortryd import', `Registreringerne fra importen af ${h?.filnavn || 'filen'} slettes. Opdaterede registreringer bliver ikke ført tilbage.`, 'Fortryd importen', 'Annullér', true))) return;
+  let r = IMPORT.fortryd(id);
+  if (r.ændrede && !r.slettet) {
+    if (!(await UI.bekræft('Ændrede registreringer', `${r.ændrede} af de importerede registreringer er ændret efter importen. Skal de også slettes?`, 'Slet også dem', 'Annullér'))) return;
+    r = IMPORT.fortryd(id, true);
+  }
+  UI.besked(`${r.slettet} registreringer fra importen er slettet.`, 'ok');
+  IMPORT.nulstil(); UI.tegn();
 };
 
 /* ================================================================

@@ -96,6 +96,10 @@ Profiler: `id`, `navn`, `signatur` (overskrifter i normaliseret form), `separato
 
 Historik: `id`, `filnavn`, `fil_hash`, `importeret`, `profil_id`, `nye`, `opdaterede`, `dubletter`, `overlap`, `fejl`, `kontrol`, `fortrudt`.
 
+### Dagsnoter (skemaversion 2)
+
+`id`, `dato`, `tekst` + fælles kolonner. Bemærkning til en dag fra kalenderen.
+
 ### Anledninger
 
 `navn`, `antal_brug`, `senest_brugt`, `skjult`.
@@ -118,4 +122,4 @@ Disse beregnes i appen og gemmes ikke som autoritative: timebalance, normtid pr.
 
 ## Migrering
 
-`skema_version` starter på 1. Hver migrering er en navngiven funktion `v1→v2`, som kun tilføjer ark eller kolonner og aldrig sletter data. Der tages backup før kørsel.
+`skema_version` starter på 1. Version 2 (fase 2) tilføjer `Dagsnoter`. Hver migrering er en navngiven funktion `v1→v2`, som kun tilføjer ark eller kolonner og aldrig sletter data. Der tages backup før kørsel.

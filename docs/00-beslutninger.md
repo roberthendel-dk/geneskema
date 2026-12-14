@@ -2,7 +2,7 @@
 
 Denne log går forud for udviklingsprompten og kravspecifikationen. Hver beslutning har et ID, som koden og testene henviser til.
 
-Status: **Fase 0 godkendt 14.12.2026. Fase 1 afsluttet.** Spørgsmålene B1–B10 skal besvares, før fase 3 (tillæg) og fase 4 (lønbilag) kan afsluttes. Fase 1 og 2 kan begynde uden svar.
+Status: **Fase 0 og 1 godkendt 14.12.2026. Fase 2 afsluttet.** B9 og B10 er ikke besvaret: normtid og startsaldo indtastes i appen, og der er ingen feriesaldo (B10 a). Spørgsmålene B1–B10 skal besvares, før fase 3 (tillæg) og fase 4 (lønbilag) kan afsluttes. Fase 1 og 2 kan begynde uden svar.
 
 ---
 
@@ -143,6 +143,13 @@ Kravspecifikationen dækker registrering af ferie og feriefridage, men ikke en s
 | T12 | Hele arbejdstidsfilen skrives ved hvert gem. Formatering i ark, som appen ikke kender, går tabt, men indhold og formler bevares (fase 1) | Enklest og mest robust. Brugeren advares i valideringsrapporten |
 | T13 | Klokkeslæt gemmes som tekst `HH:MM` med talformat `@`, så Excel ikke laver dem om til tidsværdier. Appen læser også tidsværdier, hvis brugeren har skrevet dem i Excel | Entydigt og læsbart (fase 1) |
 | T14 | Anledninger forudfyldes med de 13 eksempler fra §9 og sorteres efter brug | Krav i §9 (fase 1) |
+| T15 | Fraværstyper får standardvirkninger (ferie, sygdom m.fl. nedsætter normtiden, kursus tæller som arbejde, afspadsering bruger af saldoen). De vises som et udgangspunkt, der skal kontrolleres, og kan ændres under Indstillinger | Timebalancen skal kunne beregnes fra start. Det er ikke en overenskomstregel, men en bogføringsregel |
+| T16 | Helligdagenes normtid er "ikke valgt", indtil brugeren vælger. Indtil da regnes med normal normtid, og der vises en advarsel. Særlige dage (juleaften m.fl.) følger normal normtid, indtil andet vælges | Appen må ikke antage noget om helligdage (§14) |
+| T17 | Timebalancen tæller til og med i dag, hvis der er registreret noget i dag, ellers til og med i går | Undgår et misvisende minus om morgenen |
+| T18 | CSV-datoer med punktum eller bindestreg (14.12.2026, 01-02-2026) læses altid som dag-måned-år. Kun datoer med skråstreg kan være tvetydige og skal da bekræftes | Danske systemer bruger punktum og bindestreg. Amerikanske bruger skråstreg |
+| T19 | En CSV-række med starttid, men uden sluttid og varighed, er en fejl og importeres ikke. En række med kun varighed importeres og markeres | Appen gætter aldrig tidspunkter (§15) |
+| T20 | Skemaversion 2 tilføjer arket `Dagsnoter`. Ældre filer opdateres ved næste gem uden at miste data, og der er taget backup ved åbningen | Krav om bemærkning pr. dag (§11) |
+| T21 | Konstitution kan i fase 2 markeres på dage med arbejdstid. Konstitutionsperioder med lønart og antal kommer i fase 3 | Følger faseplanen |
 | T11 | `tools/genberegn.py` (Python + LibreOffice headless) bruges til at efterregne lønbilag i testene. Det er ikke en del af appen | Kravet om at sammenligne med skabelonens faktiske resultater (§38) |
 
 ---

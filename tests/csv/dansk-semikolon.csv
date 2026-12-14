@@ -1,0 +1,6 @@
+﻿Dato;Starttid;Sluttid;Pause;Anledning;Bemærkning
+07-12-2026;09:00;17:00;30;Almindelig arbejdsdag;
+08-12-2026;12:00;21:30;30;Byrådsmøde;"Møde; lang dagsorden"
+09-12-2026;22:00;06:00;;Valgdækning;Nattevagt
+10-12-2026;09:00;;;Andet;Mangler sluttid
+31-02-2026;09:00;17:00;;Andet;Ugyldig dato

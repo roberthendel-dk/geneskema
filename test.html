@@ -118,7 +118,7 @@ function definer(W) {
     ens(m.tabeller.Medarbejder[0].medarbejdernummer, '0123');
     ens(m.tabeller.Pauser[0].betalt, false);
     ens(m.tabeller.Anledninger.length, 13);
-    sand(m.meta.fil_id && m.meta.skema_version === '1');
+    sand(m.meta.fil_id && m.meta.skema_version === String(W.GS.SKEMA_VERSION));
   });
   t('Formler skrives aldrig ud fra tekst', async () => {
     const bytes = await nyModelBytes(tb => tb.Arbejdstid.push(arb('2026-12-14', '9:00', '17:00', { anledning: '=HYPERLINK("x")' })));
@@ -315,6 +315,189 @@ function definer(W) {
     DATA.luk();
     let fejl = null; try { DATA.opret('Arbejdstid', {}); } catch (e) { fejl = e.message; }
     sand(fejl && fejl.includes('ingen åben arbejdstidsfil'));
+  });
+
+  /* ---------------- FASE 2 ---------------- */
+  const { HELLIG, NORM, FRAVÆR, CSV, IMPORT } = W.GS;
+  const hent = async navn => new Uint8Array(await (await fetch('tests/csv/' + navn)).arrayBuffer());
+  const medNorm = async (fn) => { const m = await åbnMock(await nyModelBytes()); NORM.sætRegel('2026-01-01', { 1: 444, 2: 444, 3: 444, 4: 444, 5: 444, 6: 0, 7: 0 }); if (fn) fn(); return m; };
+
+  g('Helligdage');
+  t('Påskedag i forskellige år', () => ens([2000, 2024, 2025, 2026, 2027, 2038, 2285].map(HELLIG.påske), ['2000-04-23', '2024-03-31', '2025-04-20', '2026-04-05', '2027-03-28', '2038-04-25', '2285-03-22']));
+  t('Bevægelige helligdage 2026', () => {
+    const h = Object.fromEntries(HELLIG.automatiske(2026).filter(x => x.type === 'helligdag').map(x => [x.nøgle, x.dato]));
+    ens([h.skaertorsdag, h.langfredag, h['2paaskedag'], h.kristihimmelfart, h.pinsedag, h['2pinsedag']], ['2026-04-02', '2026-04-03', '2026-04-06', '2026-05-14', '2026-05-24', '2026-05-25']);
+  });
+  t('Store bededag er helligdag til og med 2023, særlig dag fra 2024', () => {
+    ens(HELLIG.automatiske(2023).find(x => x.nøgle === 'storebededag')?.dato, '2023-05-05');
+    ens(HELLIG.automatiske(2024).find(x => x.nøgle === 'storebededag'), undefined);
+    ens(HELLIG.automatiske(2024).find(x => x.nøgle === 'storebededag_tidl')?.type, 'saerlig');
+  });
+  t('Juleaften, nytårsaften, grundlovsdag og 1. maj er særlige dage, ikke helligdage', () => ens(['12-24', '12-31', '06-05', '05-01'].map(d => HELLIG.automatiske(2026).find(x => x.dato === '2026-' + d).type), ['saerlig', 'saerlig', 'saerlig', 'saerlig']));
+  t('Manuel markering tilsidesætter kalenderen', async () => {
+    await åbnMock(await nyModelBytes());
+    DATA.opret('Helligdage', { dato: '2026-12-25', dagstype: 'almindelig', kilde: 'tilsidesat' });
+    DATA.opret('Helligdage', { dato: '2026-08-14', dagstype: 'overenskomst_fridag', navn: 'Lokal fridag', kilde: 'manuel' });
+    ens(HELLIG.forDato('2026-12-25').type, 'almindelig'); ens(HELLIG.forDato('2026-08-14').navn, 'Lokal fridag'); ens(HELLIG.forDato('2026-12-26').type, 'helligdag');
+    await ventGemt();
+  });
+
+  g('Normtid og timebalance');
+  t('Ændret normtid gælder kun fra datoen', async () => {
+    await medNorm();
+    NORM.sætRegel('2026-07-01', { 1: 480, 2: 480, 3: 480, 4: 480, 5: 0, 6: 0, 7: 0 });
+    ens([NORM.grund('2026-06-30'), NORM.grund('2026-07-02'), NORM.grund('2026-07-03'), NORM.grund('2026-01-03')], [444, 480, 0, 0]);
+    ens(NORM.regelsæt().map(x => [x.fra, x.til]), [['2026-07-01', null], ['2026-01-01', '2026-06-30']]);
+    NORM.sletRegelsæt('2026-07-01'); ens(NORM.grund('2026-07-02'), 444);
+    await ventGemt();
+  });
+  t('Ferie hel dag nedsætter normtiden, afspadsering bruger af saldoen', async () => {
+    await medNorm();
+    DATA.opret('Fravær', { dato: '2026-12-07', type: 'ferie', hel_dag: true });
+    DATA.opret('Fravær', { dato: '2026-12-08', type: 'afspadsering', hel_dag: true });
+    ens([NORM.dag('2026-12-07').norm, NORM.dag('2026-12-07').diff], [0, 0]);
+    ens(NORM.dag('2026-12-08').diff, -444);
+    await ventGemt();
+  });
+  t('Delvis sygdom og kursus som arbejde', async () => {
+    await medNorm();
+    DATA.opret('Fravær', { dato: '2026-12-09', type: 'sygdom', hel_dag: false, minutter: 180 });
+    DATA.opret('Arbejdstid', arb('2026-12-09', '08:00', '12:24'));
+    DATA.opret('Fravær', { dato: '2026-12-10', type: 'kursus', hel_dag: true });
+    ens([NORM.dag('2026-12-09').norm, NORM.dag('2026-12-09').diff], [264, 0]);
+    ens([NORM.dag('2026-12-10').faktisk, NORM.dag('2026-12-10').diff], [444, 0]);
+    await ventGemt();
+  });
+  t('Helligdag: normtid er ikke valgt, indtil brugeren vælger', async () => {
+    await medNorm();
+    ens([NORM.dag('2026-12-25').helligRegel, NORM.dag('2026-12-25').norm], ['ikke_valgt', 444]);
+    DATA.sætIndstilling('helligdag_normtid', JSON.stringify({ _helligdage: 'nul' }));
+    ens(NORM.dag('2026-12-25').norm, 0); ens(NORM.dag('2026-12-24').norm, 444);
+    await ventGemt();
+  });
+  t('Akkumuleret saldo med startsaldo', async () => {
+    await medNorm();
+    DATA.sætIndstilling('startsaldo_dato', '2026-12-07'); DATA.sætIndstilling('startsaldo_min', 120);
+    for (let i = 7; i <= 11; i++) DATA.opret('Arbejdstid', arb('2026-12-' + U.pad(i), '08:00', '16:00'));
+    ens(NORM.saldo('2026-12-11'), 120 + 5 * 36); ens(NORM.saldo('2026-12-13'), 300); ens(NORM.saldo('2026-12-06'), 120);
+    await ventGemt();
+  });
+  t('Ferie for en uge springer weekend over', async () => {
+    await medNorm();
+    ens(FRAVÆR.registrér({ type: 'ferie', fra: '2026-12-14', til: '2026-12-20' }), 5);
+    ens(FRAVÆR.registrér({ type: 'ferie', fra: '2026-12-14', til: '2026-12-20' }), 0, 'ingen dobbelt ferie');
+    await ventGemt();
+  });
+  t('Fil fra skemaversion 1 migreres uden tab', async () => {
+    const r = await XLSX.læs(await nyModelBytes(tb => tb.Arbejdstid.push(arb('2026-12-14', '09:00', '17:00'))));
+    r.ark = r.ark.filter(a => a.navn !== 'Dagsnoter' && a.navn !== 'Fraværstyper');
+    const meta = r.ark.find(a => a.navn === 'Metadata'); meta.rækker.find(x => x[0]?.v === 'skema_version')[1] = { v: '1' };
+    const m = await MODEL.fraRå(r);
+    const mock = new W.GS.MockAdapter(await nyModelBytes());
+    await IDB.ryd(); DATA.indlæs(m, mock, (await mock.laes()).meta);
+    sand(DATA.rapport.some(x => x.kode === 'migrering')); ens(DATA.tabeller.Fraværstyper.length, 10); ens(DATA.aktive('Arbejdstid').length, 1);
+    ens(await GEM.gem(), true);
+    const ny = await MODEL.fraRå(await XLSX.læs(mock.bytes));
+    ens(ny.meta.skema_version, '2'); sand(ny.tabeller.Dagsnoter); ens(ny.tabeller.Arbejdstid.length, 1);
+  });
+
+  g('CSV-parser');
+  t('Separator genkendes', () => ens([CSV.separator('a;b;c\n1;2;3'), CSV.separator('a,b,c\n1,2,3'), CSV.separator('a\tb\n1\t2'), CSV.separator('a;b\n"1,5";2')], [';', ',', '\t', ';']));
+  t('Citationstegn, separator og linjeskift i felter', () => ens(CSV.parse('a;b\n"x;y";"lin1\nlin2"\n"sagde ""hej""";\r\n', ';'), [['a', 'b'], ['x;y', 'lin1\nlin2'], ['sagde "hej"', '']]));
+  t('Tegnsæt: UTF-8 med BOM og Windows-1252', async () => {
+    ens(CSV.dekod(await hent('dansk-semikolon.csv')).tegnsæt, 'utf-8');
+    const w = CSV.dekod(await hent('windows-1252.csv')); ens(w.tegnsæt, 'windows-1252'); sand(w.tekst.includes('Næstved og Sorø'));
+  });
+  t('Danske og engelske kolonnenavne genkendes', () => {
+    ens(IMPORT.autoMatch(['Dato', 'Starttid', 'Sluttid', 'Pause', 'Anledning', 'Bemærkning']), ['dato', 'start_tid', 'slut_tid', 'pause', 'anledning', 'bemaerkning']);
+    ens(IMPORT.autoMatch(['Entry ID', 'Start Date', 'Start Time', 'End Date', 'End Time', 'Duration', 'Description']), ['ekstern_id', 'start_dato', 'start_tid', 'slut_dato', 'slut_tid', 'varighed', 'bemaerkning']);
+  });
+  t('Datoformater og tvetydighed', () => {
+    ens(IMPORT.analyserDatoer(['01/02/2026', '03/04/2026']), { format: 'dmy', tvetydig: true });
+    ens(IMPORT.analyserDatoer(['01.02.2026', '03-04-2026']), { format: 'dmy', tvetydig: false });
+    ens(IMPORT.analyserDatoer(['13/02/2026', '01/02/2026']).format, 'dmy'); ens(IMPORT.analyserDatoer(['02/13/2026']).format, 'mdy');
+    ens(IMPORT.analyserDatoer(['2026-12-14']).format, 'ymd');
+    ens([IMPORT.datoSom('14.12.26', 'dmy'), IMPORT.datoSom('12/14/2026', 'mdy'), IMPORT.datoSom('31-02-2026', 'dmy')], ['2026-12-14', '2026-12-14', null]);
+  });
+  t('Varighed med decimalkomma, punktum og timer:minutter', () => ens(['7,5', '7.75', '7:24', '0,5'].map(v => IMPORT.varighed(v, 'timer')).concat(IMPORT.varighed('450', 'minutter')), [450, 465, 444, 30, 450]));
+
+  g('CSV-import');
+  t('Dansk fil: status for hver række', async () => {
+    await åbnMock(await nyModelBytes());
+    const tl = await IMPORT.læsBytes(await hent('dansk-semikolon.csv'), 'dansk-semikolon.csv');
+    ens(tl.sep, ';');
+    const { rækker } = IMPORT.byg(tl);
+    ens(rækker.map(x => x.status), ['ny', 'ny', 'ny', 'fejl', 'fejl']);
+    ens(rækker[1].arbejde.bemaerkning, 'Møde; lang dagsorden'); ens(rækker[1].arbejde.effektiv_min, 540);
+    ens(rækker[2].arbejde.slut_dato, '2026-12-10'); sand(rækker[3].fejl[0].includes('ingen varighed'));
+    sand(rækker[4].fejl[0].includes('Ugyldig dato'));
+  });
+  t('Import gemmer, markerer kilde og kan ikke importeres to gange', async () => {
+    await åbnMock(await nyModelBytes());
+    const tl = await IMPORT.læsBytes(await hent('engelsk-komma.csv'), 'engelsk-komma.csv');
+    tl.profilNavn = 'Testsystem';
+    const r = await IMPORT.udfør(tl);
+    ens([r.nye, r.fejl], [3, 0]);
+    const rk = DATA.aktive('Arbejdstid');
+    sand(rk.every(x => x.import_id === r.importId && x.kilde === 'import'));
+    ens(rk.find(x => x.ekstern_id === 'A-1').effektiv_min, 465); ens(rk.find(x => x.ekstern_id === 'A-3').mangler_tider, true);
+    ens(DATA.aktive('Importprofiler').length, 1);
+    const t2 = await IMPORT.læsBytes(await hent('engelsk-komma.csv'), 'engelsk-komma.csv');
+    sand(t2.tidligere && t2.profil, 'genkender fil og profil');
+    ens(IMPORT.byg(t2).rækker.map(x => x.status), ['dublet', 'dublet', 'dublet']);
+    const r2 = await IMPORT.udfør(t2); ens([r2.nye, r2.dubletter], [0, 3]);
+    await ventGemt();
+  });
+  t('Dublet kan opdatere eksisterende registrering', async () => {
+    await åbnMock(await nyModelBytes());
+    await IMPORT.udfør(await IMPORT.læsBytes(await hent('engelsk-komma.csv'), 'a.csv'));
+    const tekst = 'Entry ID,Start Date,Start Time,End Date,End Time,Duration,Description\nA-2,2026-12-15,18:00:00,2026-12-15,21:00:00,3,Ændret møde\n';
+    const tl = await IMPORT.læsBytes(new TextEncoder().encode(tekst), 'b.csv');
+    tl.dubletValg = 'opdater';
+    const r = await IMPORT.udfør(tl);
+    ens(r.opdaterede, 1);
+    const x = DATA.aktive('Arbejdstid').find(x => x.ekstern_id === 'A-2'); ens([x.slut_tid, x.bemaerkning, x.version], ['21:00', 'Ændret møde', 2]);
+    await ventGemt();
+  });
+  t('Fravær og kun samlet varighed fra tabulatorfil', async () => {
+    await åbnMock(await nyModelBytes());
+    const tl = await IMPORT.læsBytes(await hent('tabulator-varighed.csv'), 'tab.csv');
+    ens(tl.sep, '\t');
+    const r = await IMPORT.udfør(tl);
+    ens([r.nye, r.fravær], [3, 2]);
+    ens(DATA.aktive('Fravær').map(f => [f.type, f.hel_dag, f.minutter]).sort(), [['ferie', true, null], ['sygdom', false, 180]]);
+    await ventGemt();
+  });
+  t('Overlap med eksisterende registrering markeres', async () => {
+    await åbnMock(await nyModelBytes());
+    DATA.opret('Arbejdstid', arb('2026-12-11', '18:00', '20:00'));
+    const tl = await IMPORT.læsBytes(await hent('windows-1252.csv'), 'w.csv');
+    ens(IMPORT.byg(tl).rækker[0].status, 'overlap');
+    await ventGemt();
+  });
+  t('Tvetydige datoer kræver bekræftelse', async () => {
+    await åbnMock(await nyModelBytes());
+    const tl = await IMPORT.læsBytes(await hent('tvetydige-datoer.csv'), 't.csv');
+    sand(IMPORT.byg(tl).datoformat.tvetydig);
+    let fejl = null; try { await IMPORT.udfør(tl); } catch (e) { fejl = e.message; } sand(fejl && fejl.includes('tvetydigt'));
+    tl.datoformat = 'mdy'; tl.datoBekræftet = true;
+    const r = await IMPORT.udfør(tl); ens(r.nye, 2); ens(DATA.aktive('Arbejdstid').map(x => x.dato).sort(), ['2026-01-02', '2026-03-04']);
+    await ventGemt();
+  });
+  t('Fortryd import: ændrede rækker kræver ekstra bekræftelse', async () => {
+    await åbnMock(await nyModelBytes());
+    const r = await IMPORT.udfør(await IMPORT.læsBytes(await hent('engelsk-komma.csv'), 'e.csv'));
+    const x = DATA.aktive('Arbejdstid')[0]; DATA.ret('Arbejdstid', x.id, { anledning: 'Rettet' });
+    ens(IMPORT.fortryd(r.importId), { ændrede: 1, slettet: 0 }); ens(DATA.aktive('Arbejdstid').length, 3);
+    ens(IMPORT.fortryd(r.importId, true), { ændrede: 1, slettet: 3 }); ens(DATA.aktive('Arbejdstid').length, 0);
+    sand(DATA.find('Importhistorik', r.importId).fortrudt);
+    await ventGemt();
+  });
+  t('Backup tages før import', async () => {
+    await åbnMock(await nyModelBytes());
+    await IMPORT.udfør(await IMPORT.læsBytes(await hent('engelsk-komma.csv'), 'e.csv'));
+    sand((await BACKUP.liste()).some(b => b.årsag === 'Før CSV-import'));
+    await ventGemt();
   });
 }
 

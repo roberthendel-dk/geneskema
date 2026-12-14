@@ -1,5 +1,30 @@
 # 05 – Testrapport
 
+## Fase 2 – 14.12.2026
+
+### Automatiske tests (`test.html`)
+
+Kørt i Chrome (headless) mod `index.html`: **72 bestået, 0 ikke bestået** (46 fra fase 1 og 26 nye).
+
+| Gruppe | Tests | Resultat |
+|---|---:|---|
+| Helligdage (påske 2000–2285, bevægelige helligdage, store bededag før og efter 2024, særlige dage, manuel tilsidesættelse) | 5 | Bestået |
+| Normtid og timebalance (gyldighedsperioder, ferie, afspadsering, delvis sygdom, kursus som arbejde, helligdagsregel, startsaldo, ferieuge uden weekend, migrering fra skema 1) | 7 | Bestået |
+| CSV-parser (separator, citationstegn og linjeskift, UTF-8 med BOM, Windows-1252, danske og engelske kolonnenavne, datoformater og tvetydighed, varighedsformater) | 6 | Bestået |
+| CSV-import (status pr. række, import og genimport som dubletter, opdatering af dublet, fravær og kun varighed, overlap, tvetydige datoer kræver bekræftelse, fortrydelse med ændrede rækker, backup før import) | 8 | Bestået |
+
+CSV-testfilerne ligger i `tests/csv/`.
+
+### Gennemklik
+
+Normtid og startsaldo under Indstillinger, import af `dansk-semikolon.csv`, ferie, sygdom, konstitution, dagsbemærkning, manuel markering af nytårsaften, kalender (uge, måned, år), dagsvindue, dagsvisning i arbejdstidsoversigten, overblik med timebalance og advarsler samt kalender på mobil. Ingen JavaScript-fejl.
+
+Fundet og rettet under gennemklikket: Normtidsformularen læste ugedagene forkert, fordi felterne blev slået op med tal. Det gav en fejlmeddelelse for søndag, og normtiden blev ikke gemt. Rettet og afprøvet igen.
+
+### Ikke gennemført (manuelle)
+
+Som i fase 1: filvælgeren i Chrome/Edge, Microsoft Excel, Dropbox på to computere, Safari, Firefox og telefoner. Desuden CSV-filer fra dit eget tidsregistreringssystem.
+
 ## Fase 1 – 14.12.2026
 
 ### Automatiske tests (`test.html`)
