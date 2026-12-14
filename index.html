@@ -4805,9 +4805,18 @@ const DROPBOX = GS.DROPBOX = (() => {
   const argHoved = o => JSON.stringify(o).replace(/[\u007f-￿]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
   const appKey = () => LS('gs_dbx_key');
   function sætAppKey(k) { LSs('gs_dbx_key', k ? String(k).trim() : null); }
+  const medFrist = (p, ms, standard) => Promise.race([p, new Promise(r => setTimeout(() => r(standard), ms))]);
   async function gemtToken() {
     const s = SS('gs_dbx'); if (s) try { return JSON.parse(s); } catch (e) { }
-    return await IDB.hent('dropbox').catch(() => null);
+    // Browserens database kan hænge, hvis en anden fane holder den låst. Så regnes det som ikke logget ind
+    return await medFrist(IDB.hent('dropbox').catch(() => null), 2500, null);
+  }
+  /** fetch med tidsfrist, så et svar, der aldrig kommer, bliver til en synlig fejl */
+  async function hentMedFrist(url, init, ms = 25000) {
+    const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms);
+    try { return await hent(url, { ...init, signal: ac.signal }); }
+    catch (e) { if (e.name === 'AbortError') throw Object.assign(new Error('Dropbox svarede ikke inden for ' + Math.round(ms / 1000) + ' sekunder. Tjek internetforbindelsen, og prøv igen.'), { kode: 'netværk' }); throw e; }
+    finally { clearTimeout(t); }
   }
   async function gemToken(refresh_token, husk) {
     if (husk) { await IDB.sæt('dropbox', { refresh_token }); SSs('gs_dbx', null); }
@@ -4822,7 +4831,7 @@ const DROPBOX = GS.DROPBOX = (() => {
     location.href = 'https://www.dropbox.com/oauth2/authorize?' + new URLSearchParams({ client_id: appKey(), response_type: 'code', code_challenge: ch, code_challenge_method: 'S256', token_access_type: 'offline', redirect_uri: omdirigering(), state });
   }
   async function tokenKald(params) {
-    const r = await hent(API + '/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: appKey(), ...params }) });
+    const r = await hentMedFrist(API + '/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: appKey(), ...params }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error('Dropbox afviste login: ' + (j.error_description || j.error || r.status)), { kode: 'login' });
     adgang = { token: j.access_token, udløb: Date.now() + (Number(j.expires_in) || 14400) * 1000 - 60000 };
@@ -4851,7 +4860,7 @@ const DROPBOX = GS.DROPBOX = (() => {
   }
   async function kald(url, init, igen = true) {
     let r;
-    try { r = await hent(url, { ...init, headers: { ...init.headers, Authorization: 'Bearer ' + await token() } }); }
+    try { r = await hentMedFrist(url, { ...init, headers: { ...init.headers, Authorization: 'Bearer ' + await token() } }); }
     catch (e) { if (e.kode) throw e; throw Object.assign(new Error('Dropbox kunne ikke nås. Tjek internetforbindelsen.'), { kode: 'netværk' }); }
     if (r.status === 401 && igen) { adgang = null; return kald(url, init, false); }
     if (r.status === 409) {
@@ -4989,7 +4998,8 @@ async function dbxLogin(husk) {
   UI.besked('Du sendes videre til Dropbox …', 'info');
   await DROPBOX.login(husk);
 }
-HANDLINGER['dbx-aabn'] = async () => {
+HANDLINGER['dbx-aabn'] = async el => {
+  if (el) { el.disabled = true; setTimeout(() => { el.disabled = false; }, 1500); }
   if (!(await DROPBOX.loggetInd())) {
     // Altid dialogen, så app key kan ses og rettes, før der logges ind
     const s = await dbxAppKeyDialog(); if (!s) return;
@@ -5000,8 +5010,10 @@ HANDLINGER['dbx-aabn'] = async () => {
 HANDLINGER['dbx-seneste'] = async () => { try { await DBXFIL.åbn(DROPBOX.sidste()); } catch (e) { UI.besked('Filen kunne ikke åbnes fra Dropbox: ' + e.message, 'fejl'); } };
 async function dbxVælgFil() {
   let filer;
+  const vent = UI.dialog('<h2>Dropbox</h2><p style="margin:0">Henter filer fra Dropbox …</p>', { lukbar: false });
   try { filer = (await DROPBOX.liste('', true)).filter(f => f['.tag'] === 'file' && /\.xlsx$/i.test(f.name) && !/^\/(indberetninger|backup|skabeloner)\//i.test(f.path_lower)); }
   catch (e) {
+    vent.luk();
     const { el: f, luk: fl } = UI.dialog(`<h2>Dropbox svarer ikke som forventet</h2>
       <p style="margin:0">${U.esc(e.message)}</p>
       <p class="lille daempet" style="margin:0">Det skyldes oftest, at Dropbox-appen mangler tilladelserne <b>files.metadata.read</b>, <b>files.content.read</b> og <b>files.content.write</b> (Permissions → Submit), eller at login er udløbet. Har du ændret tilladelserne, skal du logge ind igen.</p>
@@ -5011,6 +5023,7 @@ async function dbxVælgFil() {
     f.querySelector('[data-v=glem]').onclick = async () => { fl(); await DROPBOX.logUd(); const s = await dbxAppKeyDialog(); if (s) await dbxLogin(s.husk); };
     return;
   }
+  vent.luk();
   const { el, luk } = UI.dialog(`<h2>Vælg arbejdstidsfil på Dropbox</h2>
     ${filer.length ? `<div class="gitter" style="gap:6px">${filer.map(f => `<button class="knap" style="justify-content:space-between" data-sti="${U.esc(f.path_display)}"><span>${U.esc(f.path_display)}</span><span class="lille daempet">${DROPBOX.erKonfliktkopi(f.name) ? '<span class="maerke m-gul">konfliktkopi</span> ' : ''}${U.esc(U.fmtTidspunkt(f.server_modified))}</span></button>`).join('')}</div>` : '<p class="daempet" style="margin:0">Der er ingen Excel-filer i appens mappe på Dropbox endnu.</p>'}
     <h3 style="margin:6px 0 0">Opret ny arbejdstidsfil på Dropbox</h3>
