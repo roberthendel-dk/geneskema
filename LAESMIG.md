@@ -94,6 +94,7 @@ Login gemmes kun i browseren, aldrig i arbejdstidsfilen.
 
 ## Versionshistorik
 
+- 15.12.2026 – Version 1.0.1: Dropbox-vinduet viser hvert trin, kan annulleres og giver op efter 20 sekunder i stedet for at hænge.
 - 15.12.2026 – Version 1.0.0: fuld testkørsel (139 tests), sammenligning med LibreOffice, tjekliste til manuel test, deploymentvejledning og status for acceptkriterierne.
 - 15.12.2026 – Fase 5: direkte Dropbox-integration, statistik med eksport, arbejdstid pr. ugenummer og import af ugenumre, PWA/offline, spring-til-indhold og eksport/rydning af lokale data. 128 automatiske tests.
 - 15.12.2026 – Svar på B1–B10 lagt ind som godkendte regler, normtid for enkelte uger og feriesaldo. 119 automatiske tests.
