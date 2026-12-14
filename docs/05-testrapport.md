@@ -1,5 +1,26 @@
 # 05 – Testrapport
 
+## Fase 3 – 14.12.2026
+
+### Automatiske tests (`test.html`)
+
+**99 bestået, 0 ikke bestået** (78 fra fase 1–2 og 21 nye).
+
+| Gruppe | Tests | Resultat |
+|---|---:|---|
+| Genetillæg på hverdage: 12–21.30, alle testtilfælde i §46, grænser kl. 18/19/20/06, morgentimer efter reglen, pause med og uden placering, registrering uden tidspunkter | 6 | Bestået |
+| Weekend, helligdage og tidsskifte: fredag og søndag over midnat, weekend fra fredag kl. 18, juledag efter hver regel, juleaften → juledag over midnat, juleaften som særlig dag, vintertidsnat, ingen godkendte regler, regler med gyldighedsdato | 8 | Bestået |
+| Lagring og korrektioner: automatisk oprettelse og opdatering, eksporterede tillæg låses, korrektion bevarer beregnet og godkendt værdi, frister og fristfarver, afrunding | 5 | Bestået |
+| Konstitution: forslag pr. uge og sammenhængende, foreslået lønart, dækkede dage foreslås ikke igen | 1 | Bestået |
+
+Beregningen giver de samme tal som lønbilagsskabelonen i alle de tilfælde, hvor skabelonen regner rigtigt (se `01-skabelon.md` §5).
+
+### Gennemklik og ydeevne
+
+Et års data (258 registreringer, 159 tillæg): godkendelse af regler, genetillægsoversigt, korrektionsdialog, konstitutionsforslag godkendt med antal, overblik med frister og kalender med markering af genetimer. Ingen JavaScript-fejl. Genberegning efter en ændring tager få millisekunder, fordi kun ændrede registreringer regnes om.
+
+Fundet og rettet: Advarslen "den beregnede værdi er ændret siden korrektionen" forsvandt ved næste genberegning. Nu bliver den stående, indtil korrektionen er gennemset.
+
 ## Fase 2 – 14.12.2026
 
 ### Automatiske tests (`test.html`)

@@ -2,7 +2,7 @@
 
 Denne log går forud for udviklingsprompten og kravspecifikationen. Hver beslutning har et ID, som koden og testene henviser til.
 
-Status: **Fase 0 og 1 godkendt 14.12.2026. Fase 2 afsluttet.** B9 og B10 er ikke besvaret: normtid og startsaldo indtastes i appen, og der er ingen feriesaldo (B10 a). Spørgsmålene B1–B10 skal besvares, før fase 3 (tillæg) og fase 4 (lønbilag) kan afsluttes. Fase 1 og 2 kan begynde uden svar.
+Status: **Fase 0–2 godkendt 14.12.2026. Fase 3 afsluttet.** B1, B2 og B5–B8 er ikke besvaret. De er nu indstillinger under Genetillægsregler, som brugeren skal godkende. B9 og B10 er ikke besvaret: normtid og startsaldo indtastes i appen, og der er ingen feriesaldo (B10 a). Spørgsmålene B1–B10 skal besvares, før fase 3 (tillæg) og fase 4 (lønbilag) kan afsluttes. Fase 1 og 2 kan begynde uden svar.
 
 ---
 
@@ -153,6 +153,14 @@ Kravspecifikationen dækker registrering af ferie og feriefridage, men ikke en s
 | T22 | Import virker med Excel (.xlsx) på lige fod med CSV. Tal i Excel-celler tolkes ud fra cellens talformat (dato, klokkeslæt, varighed `[h]:mm`, ellers tal). Overskriftsrækken er den første række med mindst to udfyldte celler. Ved flere ark vælges arket med flest rækker, og brugeren kan skifte. Det gamle .xls-format afvises med en forklaring | Brugerens ønske. Talformatet er den eneste pålidelige kilde til, hvad et Excel-tal betyder |
 | T23 | En række med start- og slutdato og en samlet arbejdstid (fx ugesummer fra en arbejdstidskladde) bliver en periodesum: én registrering, der tælles på periodens første dag og dækker de øvrige dage, så de ikke meldes som manglende. Appen fordeler ikke timerne på dage | Appen må aldrig gætte (§15). Ugebalancen og den akkumulerede saldo bliver korrekte. Måneds- og dagstal er kun omtrentlige for uger, der krydser et månedsskifte |
 | T24 | Kolonnenavne genkendes kun ved hele navne og kendte varianter, ikke ved begyndelsen af et navn | Ellers blev "Pauseregelbrud" tolket som pause |
+| T25 | Genetillæg beregnes minut for minut i faktisk tid. Prioritet: helligdagsregel → weekend → hverdagsintervaller. Hvert minut giver højst én lønart | Undgår dobbelttælling (§18) og håndterer midnat, tidsskifte og overgange |
+| T26 | Regler gemmes som versionerede regelsæt med gyldighedsdato i arket `Regler`. Kun hverdagsintervallerne fra skabelonen er forudfyldt. Uden godkendt regelsæt står alle tillæg som "Kræver kontrol" | Appen opfinder ingen regler (§17) |
+| T27 | Uden valgt weekendregel lægges lørdag og søndag foreløbigt under 1033 med advarsel. Uden helligdagsregel bruges hverdagsreglerne med advarsel. Særlige dage følger hverdagsreglerne, indtil andet vælges | Timerne bliver synlige uden at blive godkendt |
+| T28 | Natintervaller (20–06) hører til aftenen før. Timer kl. 00–06 i en vagt, der starter efter midnat, følger reglen for morgentimer (B2) | Svarer til skabelonens logik og gør B2 til et bevidst valg |
+| T29 | Tillæg synkroniseres automatisk med arbejdstiden. Eksporterede, indberettede og afregnede tillæg ændres aldrig. De får i stedet advarslen "kan kræve korrektion" | §26 |
+| T30 | En korrektion gemmer godkendt værdi, lønart, anledning og bemærkning ved siden af den beregnede værdi. Arbejdstidsregistreringen ændres ikke | §18 |
+| T31 | Konstitution: Appen foreslår perioder fra dage markeret med konstitution (pr. kalenderuge eller sammenhængende) og lønart ud fra antal dage (3–4 → 1046, 5 eller flere → 1047, under 3 → ingen). Antallet skal altid godkendes manuelt | §19, B7 |
+| T32 | Skemaversion 3 tilføjer kolonnen `manuel_markering` i `Genetillæg` (manuelt tilføjede tillæg) | §18 |
 | T11 | `tools/genberegn.py` (Python + LibreOffice headless) bruges til at efterregne lønbilag i testene. Det er ikke en del af appen | Kravet om at sammenligne med skabelonens faktiske resultater (§38) |
 
 ---

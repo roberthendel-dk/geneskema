@@ -2,7 +2,9 @@
 
 Personlig webapp til arbejdstidsregistrering, timebalance, genetillæg og konstitutionstillæg. Appen udfylder den officielle lønbilagsskabelon `Genetillaeg-skabelon.xlsx` uden at ændre dens form eller funktion. Alle data ligger i én Excel-fil, `Arbejdstid.xlsx`, lokalt eller i en Dropbox-mappe.
 
-**Status: fase 2 (arbejdstidsregnskab) er færdig.** Fase 3 (genetillæg og konstitutionstillæg) er næste.
+**Status: fase 3 (tillæg) er færdig.** Fase 4 (lønbilag i den officielle Excel-skabelon) er næste.
+
+Appen ligger på https://roberthendel-dk.github.io/geneskema/ (brug Chrome eller Edge for at gemme direkte i filen).
 
 ## Det kan appen nu
 
@@ -19,6 +21,9 @@ Personlig webapp til arbejdstidsregistrering, timebalance, genetillæg og konsti
 - Registrere ferie, sygdom, afspadsering og andre fraværstyper som hele eller delvise dage og for perioder. Du vælger selv, hvordan hver type påvirker normtiden.
 - Kende danske helligdage automatisk for alle år, også store bededag før 2024, og lade dig markere enhver dato som helligdag, overenskomstbestemt fridag, særlig dag eller almindelig arbejdsdag.
 - Vise kalenderen som uge, måned og år med ugenumre, fravær, helligdage, konstitution og bemærkninger. Klik på en dag for at registrere eller rette.
+- Beregne genetillæg automatisk (1030, 1031, 1032, 1033) ud fra versionerede regler, du selv godkender: hverdagsintervaller fra lønbilagsskabelonen, weekendens grænser, morgentimer, helligdage, afrunding og frist.
+- Vise genetillæg med status, frister i farver, estimerede beløb (hvis du angiver satser) og helligdage som særskilt kategori. Du kan korrigere eller fravælge et tillæg og tilføje et manuelt. Den beregnede værdi bevares altid.
+- Registrere konstitutionsperioder med forslag fra markerede dage og foreslået lønart (1046/1047). Antallet godkender du selv.
 - Importere Excel- (.xlsx) og CSV-filer fra andre systemer med forhåndsvisning, dubletkontrol, importprofiler, backup før import og mulighed for at fortryde. Ugesummer (start- og slutdato med samlet arbejdstid) bliver periodesummer, der tæller i uge- og timebalancen uden at fordele timerne på dage.
 
 ## Kom i gang
@@ -61,6 +66,7 @@ Brug Chrome eller Edge på en computer for at gemme direkte i filen. Safari og F
 
 ## Versionshistorik
 
+- 14.12.2026 – Fase 3: beregningsmotor, genetillægsregler, genetillægsoversigt, korrektioner, satser og konstitutionsmodul. 99 automatiske tests.
 - 14.12.2026 – Fase 2: normtid, timebalance, fravær, helligdagskalender, kalender, dagsnoter og CSV- og Excel-import med periodesummer. 78 automatiske tests.
 - 14.12.2026 – Fase 1: grundfunktioner, arbejdstidsfil, automatisk lagring, konflikthåndtering, backup, registrering, start/stop og oversigt. 46 automatiske tests.
 - 14.12.2026 – Fase 0: analyse, beslutningslog, datamodel, arkitektur, testplan og mockups.

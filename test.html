@@ -398,7 +398,7 @@ function definer(W) {
     sand(DATA.rapport.some(x => x.kode === 'migrering')); ens(DATA.tabeller.Fraværstyper.length, 10); ens(DATA.aktive('Arbejdstid').length, 1);
     ens(await GEM.gem(), true);
     const ny = await MODEL.fraRå(await XLSX.læs(mock.bytes));
-    ens(ny.meta.skema_version, '2'); sand(ny.tabeller.Dagsnoter); ens(ny.tabeller.Arbejdstid.length, 1);
+    ens(ny.meta.skema_version, String(W.GS.SKEMA_VERSION)); sand(ny.tabeller.Dagsnoter); ens(ny.tabeller.Arbejdstid.length, 1);
   });
 
   g('CSV-parser');
@@ -554,6 +554,127 @@ function definer(W) {
     sand(f1 && f1.includes('arbejdstidsfil'));
     let f2 = null; try { await IMPORT.læsBytes(new Uint8Array([0xD0, 0xCF, 0x11, 0xE0]), 'gammel.xls'); } catch (e) { f2 = e.message; }
     sand(f2 && f2.includes('.xls'));
+  });
+
+  /* ---------------- FASE 3 ---------------- */
+  const { GENE, REGLER, KONST } = W.GS;
+  const STD = (ekstra = {}) => { const p = REGLER.SKABELON(); p.weekend = { start: { ugedag: 6, tid: '00:00' }, slut: { ugedag: 1, tid: '00:00' } }; p.morgentimer = 'ja'; p.helligdage = { _helligdage: 'weekend' }; return Object.assign(p, ekstra); };
+  const medRegler = async (ekstra) => { await åbnMock(await nyModelBytes()); REGLER.gem(STD(ekstra), '2000-01-01'); };
+  const gb = (dato, s, e, ekstra = {}, pauser = []) => GENE.beregn(arb(dato, s, e, ekstra), pauser).min;
+
+  g('Genetillæg: beregning på hverdage (mandag 14.12.2026)');
+  t('12.00–21.30 giver 1 + 1 + 1,5 time', async () => { await medRegler(); ens(gb('2026-12-14', '12:00', '21:30'), { '1030': 60, '1031': 60, '1032': 90 }); });
+  t('Testtilfældene fra kravspecifikationen §46', async () => {
+    await medRegler();
+    ens(gb('2026-12-14', '09:00', '17:00'), {}); ens(gb('2026-12-14', '09:00', '18:00'), {}); ens(gb('2026-12-14', '17:00', '19:00'), { '1030': 60 });
+    ens(gb('2026-12-14', '18:00', '20:00'), { '1030': 60, '1031': 60 }); ens(gb('2026-12-14', '18:30', '21:15'), { '1030': 30, '1031': 60, '1032': 75 });
+    ens(gb('2026-12-14', '22:00', '02:00'), { '1032': 240 }); ens(gb('2026-12-14', '22:00', '06:30'), { '1032': 480 });
+  });
+  t('Grænser præcis kl. 18, 19, 20 og 06', async () => {
+    await medRegler();
+    ens([gb('2026-12-14', '17:00', '18:00'), gb('2026-12-14', '18:00', '19:00'), gb('2026-12-14', '19:00', '20:00'), gb('2026-12-14', '20:00', '21:00'), gb('2026-12-15', '06:00', '07:00')], [{}, { '1030': 60 }, { '1031': 60 }, { '1032': 60 }, {}]);
+  });
+  t('Morgentimer i vagt, der starter efter midnat, følger reglen', async () => {
+    await medRegler();
+    const b = GENE.beregn(arb('2026-12-15', '00:00', '04:00')); ens(b.min, { '1032': 240 }); sand(b.advarsler.includes('morgentimer'));
+    ens(gb('2026-12-15', '04:00', '08:00'), { '1032': 120 });
+    REGLER.gem(STD({ morgentimer: 'nej' }), '2000-01-01'); ens(gb('2026-12-15', '00:00', '04:00'), {});
+    REGLER.gem(STD({ morgentimer: 'ikke_valgt' }), '2000-01-01'); sand(GENE.beregn(arb('2026-12-15', '04:00', '08:00')).advarsler.includes('morgentimer_regel_mangler'));
+  });
+  t('Ubetalt pause med tidspunkt i genetiden trækkes fra', async () => {
+    await medRegler();
+    ens(gb('2026-12-14', '12:00', '21:30', {}, [{ start_dato: '2026-12-14', start_tid: '19:00', slut_dato: '2026-12-14', slut_tid: '19:30', betalt: false }]), { '1030': 60, '1031': 30, '1032': 90 });
+    ens(gb('2026-12-14', '12:00', '21:30', {}, [{ start_dato: '2026-12-14', start_tid: '19:00', slut_dato: '2026-12-14', slut_tid: '19:30', betalt: true }]), { '1030': 60, '1031': 60, '1032': 90 });
+    sand(GENE.beregn(arb('2026-12-14', '12:00', '21:30', { pause_min: 30 })).advarsler.includes('pause_uden_placering'));
+  });
+  t('Registrering uden tidspunkter giver ingen genetid', async () => { await medRegler(); const b = GENE.beregn({ dato: '2026-12-14', varighed_min: 444 }); ens(b.min, {}); sand(b.advarsler.includes('mangler_tider')); });
+
+  g('Genetillæg: weekend, helligdage og tidsskifte');
+  t('Fredag aften over midnat: hverdag til kl. 24, weekend fra lørdag', async () => { await medRegler(); ens(gb('2026-12-11', '20:00', '02:00'), { '1032': 240, '1033': 120 }); });
+  t('Søndag aften over midnat med weekend til mandag kl. 00', async () => { await medRegler(); ens(gb('2026-12-13', '22:00', '02:00'), { '1033': 120 }); });
+  t('Weekend fra fredag kl. 18 og weekendvagt lørdag', async () => {
+    await medRegler({ weekend: { start: { ugedag: 5, tid: '18:00' }, slut: { ugedag: 1, tid: '06:00' } } });
+    ens(gb('2026-12-11', '17:00', '20:00'), { '1033': 120 }); ens(gb('2026-12-12', '10:00', '18:00'), { '1033': 480 }); ens(gb('2026-12-13', '22:00', '02:00'), { '1033': 240 });
+  });
+  t('Helligdag (juledag fredag 25.12.2026) efter regel', async () => {
+    await medRegler();
+    const b = GENE.beregn(arb('2026-12-25', '18:00', '22:00')); ens(b.min, { '1033': 240 }); ens(b.helligMin, 240);
+    REGLER.gem(STD({ helligdage: { _helligdage: 'ingen' } }), '2000-01-01'); ens(gb('2026-12-25', '18:00', '22:00'), {});
+    REGLER.gem(STD({ helligdage: { _helligdage: 'saerskilt' } }), '2000-01-01'); ens(gb('2026-12-25', '18:00', '22:00'), { 'H': 240 });
+    REGLER.gem(STD({ helligdage: {} }), '2000-01-01');
+    const c = GENE.beregn(arb('2026-12-25', '18:00', '22:00')); ens(c.min, { '1030': 60, '1031': 60, '1032': 120 }); sand(c.advarsler.includes('helligdag_regel_mangler'));
+  });
+  t('Arbejde hen over midnat til en helligdag (juleaften → juledag)', async () => { await medRegler(); ens(gb('2026-12-24', '22:00', '02:00'), { '1032': 120, '1033': 120 }); });
+  t('Juleaften er særlig dag og følger hverdagsreglerne, indtil andet vælges', async () => { await medRegler(); ens(gb('2026-12-24', '18:00', '20:00'), { '1030': 60, '1031': 60 }); });
+  t('Nat med tidsskifte (vintertid 25.10.2026) tælles i faktiske minutter', async () => { await medRegler(); const b = GENE.beregn(arb('2026-10-24', '22:00', '06:00')); ens(b.min, { '1033': 540 }); sand(b.advarsler.includes('tidsskifte')); });
+  t('Uden godkendte regler: kontrol, og lørdag/søndag foreløbigt som weekend', async () => {
+    await åbnMock(await nyModelBytes());
+    const b = GENE.beregn(arb('2026-12-12', '10:00', '12:00')); ens(b.min, { '1033': 120 }); sand(b.advarsler.includes('regler_ikke_godkendt') && b.advarsler.includes('weekendregel_mangler'));
+  });
+  t('Ændrede regler gælder kun fra datoen', async () => {
+    await medRegler();
+    const p = STD(); p.hverdag.intervaller[0].fra = '17:00'; REGLER.gem(p, '2026-12-01');
+    ens(gb('2026-11-30', '17:00', '19:00'), { '1030': 60 }); ens(gb('2026-12-14', '17:00', '19:00'), { '1030': 120 });
+  });
+
+  g('Genetillæg: lagring, status og korrektioner');
+  t('Tillæg oprettes og opdateres automatisk', async () => {
+    await medRegler();
+    const r = DATA.opret('Arbejdstid', arb('2026-12-14', '12:00', '21:30', { anledning: 'Byrådsmøde' }));
+    GENE.synk();
+    let g1 = DATA.aktive('Genetillæg').filter(x => x.arbejde_id === r.id);
+    ens(g1.map(x => [x.loenart, x.beregnet_min, x.periode_start, x.periode_slut, x.status]).sort(), [['1030', 60, '18:00', '19:00', 'klar'], ['1031', 60, '19:00', '20:00', 'klar'], ['1032', 90, '20:00', '21:30', 'klar']]);
+    DATA.ret('Arbejdstid', r.id, { slut_tid: '20:30' }); GENE.synk();
+    ens(DATA.aktive('Genetillæg').find(x => x.arbejde_id === r.id && x.loenart === '1032').beregnet_min, 30);
+    DATA.ret('Arbejdstid', r.id, { slut_tid: '19:30' }); GENE.synk();
+    ens(DATA.aktive('Genetillæg').filter(x => x.arbejde_id === r.id).map(x => x.loenart).sort(), ['1030', '1031']);
+    await ventGemt();
+  });
+  t('Eksporterede tillæg ændres aldrig automatisk', async () => {
+    await medRegler();
+    const r = DATA.opret('Arbejdstid', arb('2026-12-14', '18:00', '20:00')); GENE.synk();
+    const g1 = DATA.aktive('Genetillæg').find(x => x.loenart === '1031');
+    DATA.ret('Genetillæg', g1.id, { status: 'eksporteret' });
+    DATA.ret('Arbejdstid', r.id, { slut_tid: '19:30' }); GENE.synk();
+    const efter = DATA.find('Genetillæg', g1.id); ens([efter.beregnet_min, efter.status], [60, 'eksporteret']); sand(efter.advarsler.includes('kan_kraeve_korrektion'));
+    DATA.slet('Arbejdstid', r.id); GENE.synk();
+    sand(DATA.find('Genetillæg', g1.id).advarsler.includes('slettet_registrering')); ens(DATA.find('Genetillæg', g1.id).slettet, null);
+    ens(DATA.aktive('Genetillæg').filter(x => x.loenart === '1030').length, 0, 'ulåst række slettes');
+    await ventGemt();
+  });
+  t('Korrektion bevarer både beregnet og godkendt værdi', async () => {
+    await medRegler();
+    const r = DATA.opret('Arbejdstid', arb('2026-12-14', '18:00', '21:00')); GENE.synk();
+    const g1 = DATA.aktive('Genetillæg').find(x => x.loenart === '1032');
+    DATA.ret('Genetillæg', g1.id, { korrigeret: true, godkendt_min: 45, korrektion_bemaerkning: 'Aftalt med chef' });
+    ens(GENE.gældende(DATA.find('Genetillæg', g1.id)), 45);
+    DATA.ret('Arbejdstid', r.id, { slut_tid: '22:00' }); GENE.synk();
+    const e = DATA.find('Genetillæg', g1.id); ens([e.beregnet_min, e.godkendt_min, e.status], [120, 45, 'kræver_kontrol']); sand(e.advarsler.includes('beregning_aendret'));
+    GENE.synk(); await vent(20); GENE.synk(); sand(DATA.find('Genetillæg', g1.id).advarsler.includes('beregning_aendret'), 'advarslen bliver stående');
+    sand(DATA.tabeller['Ændringslog'].some(l => l.ark === 'Genetillæg' && l.felter && l.felter.includes('godkendt_min')));
+    ens(DATA.find('Arbejdstid', r.id).slut_tid, '22:00', 'arbejdstiden er urørt af korrektionen');
+    await ventGemt();
+  });
+  t('Frister: fra arbejdsdagen og fra månedens udgang', () => {
+    ens([GENE.frist('2026-11-30', { frist: { fra: 'arbejdsdag', maaneder: 3 } }), GENE.frist('2026-12-14', { frist: { fra: 'arbejdsdag', maaneder: 3 } }), GENE.frist('2026-12-14', { frist: { fra: 'maanedsslut', maaneder: 3 } })], ['2027-02-28', '2027-03-14', '2027-03-31']);
+    ens(['2027-03-20', '2027-01-10', '2026-12-25', '2026-12-18', '2026-12-01'].map(f => GENE.fristNiveau(f, '2026-12-14').farve), ['groen', 'gul', 'orange', 'roed', 'moerkroed']);
+  });
+  t('Afrunding til kvarter efter valgt metode', () => ens(['ingen', 'naermeste', 'ned', 'op'].map(m => GENE.afrund(70, { afrunding: { metode: m } })), [70, 75, 60, 75]));
+
+  g('Konstitution');
+  t('Forslag grupperer dage pr. uge og foreslår lønart', async () => {
+    await medRegler();
+    NORM.sætRegel('2026-01-01', { 1: 444, 2: 444, 3: 444, 4: 444, 5: 444, 6: 0, 7: 0 });
+    for (const d of ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14', '2026-12-15', '2026-12-16']) DATA.opret('Arbejdstid', arb(d, '09:00', '17:00', { konstitution: true }));
+    const f = KONST.forslag();
+    ens(f.map(x => [x.start_dato, x.antal_dage, x.foreslaaet_loenart]), [['2026-12-07', 5, '1047'], ['2026-12-14', 3, '1046']]);
+    REGLER.gem(STD({ konstitution: { gruppering: 'sammenhaengende' } }), '2000-01-01');
+    ens(KONST.forslag().map(x => x.antal_dage), [8]);
+    DATA.opret('Konstitution', { start_dato: '2026-12-07', slut_dato: '2026-12-11', dage: '2026-12-07,2026-12-08,2026-12-09,2026-12-10,2026-12-11', antal_dage: 5, loenart: '1047', antal_enheder: 5, godkendt: TID.nuISO(), status: 'klar' });
+    REGLER.gem(STD(), '2000-01-01');
+    ens(KONST.forslag().map(x => x.start_dato), ['2026-12-14'], 'dækkede dage foreslås ikke igen');
+    ens(KONST.foreslåLønart(2), null);
+    await ventGemt();
   });
 }
 
