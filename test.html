@@ -1153,6 +1153,34 @@ function definer(W) {
     sand(DATA.aktive('Genetillæg').every(g => g.status === 'klar'));
     await ventGemt();
   });
+
+  g('Flere intervaller samme dag');
+  t('Formularen gemmer to intervaller som to registreringer', async () => {
+    await medRegler(); profil();
+    const D = W.document, sæt = (sel, v) => { const e = D.querySelector(sel); e.value = v; e.dispatchEvent(new W.Event('input', { bubbles: true })); };
+    PANEL.åbn({ dato: '2026-12-14' });
+    sæt('#p-start', '9.30'); sæt('#p-slut', '10'); sæt('#p-pause', ''); sæt('#p-anl', 'Byrådsmøde');
+    D.querySelector('[data-p=ny-interval]').click();
+    sæt('#p-iv-s0', '13.30'); sæt('#p-iv-e0', '21');
+    sand(D.querySelector('[data-p=resultat]').textContent.includes('Effektiv arbejdstid i alt 8 t 00 min i 2 intervaller'), D.querySelector('[data-p=resultat]').textContent);
+    D.querySelector('[data-p=gem]').click(); await vent(50);
+    const r = DATA.aktive('Arbejdstid').filter(x => x.dato === '2026-12-14').sort((a, b) => a.start_tid.localeCompare(b.start_tid));
+    ens(r.map(x => [x.start_tid, x.slut_tid, x.anledning, x.effektiv_min]), [['09:30', '10:00', 'Byrådsmøde', 30], ['13:30', '21:00', 'Byrådsmøde', 450]]);
+    ens(NORM.dag('2026-12-14').faktisk, 480);
+    GENE.synk(); ens(DATA.aktive('Genetillæg').map(g => [g.loenart, g.beregnet_min]).sort(), [['1030', 60], ['1031', 60], ['1032', 60]]);
+    await ventGemt();
+  });
+  t('Overlappende intervaller afvises', async () => {
+    await medRegler();
+    const D = W.document, sæt = (sel, v) => { const e = D.querySelector(sel); e.value = v; e.dispatchEvent(new W.Event('input', { bubbles: true })); };
+    PANEL.åbn({ dato: '2026-12-15' });
+    sæt('#p-start', '9'); sæt('#p-slut', '12'); sæt('#p-pause', '');
+    D.querySelector('[data-p=ny-interval]').click(); sæt('#p-iv-s0', '11'); sæt('#p-iv-e0', '13');
+    D.querySelector('[data-p=gem]').click(); await vent(50);
+    sand(D.querySelector('[data-p=fejl]').textContent.includes('Interval 2 overlapper interval 1'));
+    ens(DATA.aktive('Arbejdstid').filter(x => x.dato === '2026-12-15').length, 0);
+    D.querySelector('[data-p=luk]').click();
+  });
 }
 
 async function kør() {

@@ -362,7 +362,7 @@ tfoot th,tfoot td{border-top:1px solid var(--input-linje)}
    GRUNDLAG
    ================================================================ */
 const GS = window.GS = {};
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 const SKEMA_VERSION = 3;
 const TESTTILSTAND = /[?&]test\b/.test(location.search);
 GS.APP_VERSION = APP_VERSION; GS.SKEMA_VERSION = SKEMA_VERSION;
@@ -1835,6 +1835,7 @@ const PANEL = GS.PANEL = (() => {
       anledning: kilde?.anledning || (kilde ? '' : m.standard_anledning || ''), arbejdstype: kilde?.arbejdstype || '', bemaerkning: kilde?.bemaerkning || '', konstitution: !!kilde?.konstitution,
       pauser: kilde ? REG.pauser(kilde.id).map(p => ({ id: id ? p.id : null, start: p.start_tid, slut: p.slut_tid, betalt: !!p.betalt })) : [],
       ekstraDatoer: [],
+      ekstraIntervaller: [],
     };
     if (kilde && !kilde.start_tid) { f.start = ''; f.slut = ''; }
     if (fraTimer) {
@@ -1855,6 +1856,7 @@ const PANEL = GS.PANEL = (() => {
         <div class="felt"><label for="p-slut">Slut</label><input id="p-slut" inputmode="decimal" autocomplete="off" placeholder="fx 17.00" value="${U.esc(U.fmtTid(f.slut))}"></div>
         <div class="felt"><label for="p-pause">Ubetalt pause</label><input id="p-pause" inputmode="numeric" placeholder="min" value="${U.esc(f.pause)}"></div>
       </div>
+      ${fraTimer ? '' : `<div data-p="intervaller" class="gitter" style="gap:8px"></div><div data-p="interval-knap"><button class="linkknap lille" data-p="ny-interval">+ Tilføj interval samme dag</button></div>`}
       <div data-p="varighedboks" class="gitter g2 skjult" style="gap:10px">
         <div class="felt"><label for="p-varighed">Samlet arbejdstid</label><input id="p-varighed" placeholder="fx 7:24" value="${U.esc(f.varighed)}"></div>
         <div class="felt"><label for="p-tildato">Gælder til og med (periodesum)</label><input type="date" id="p-tildato" value="${U.esc(kilde && !kilde.start_tid && kilde.slut_dato && kilde.slut_dato > kilde.dato ? kilde.slut_dato : '')}"></div>
@@ -1893,7 +1895,16 @@ const PANEL = GS.PANEL = (() => {
       $('[data-p=pauser]').innerHTML = f.pauser.map((p, i) => `<div class="raekke tæt" data-i="${i}"><input aria-label="Pause start" style="width:80px" value="${U.esc(U.fmtTid(p.start || ''))}" data-pf="start" placeholder="start">–<input aria-label="Pause slut" style="width:80px" value="${U.esc(U.fmtTid(p.slut || ''))}" data-pf="slut" placeholder="slut"><label class="afkryds lille"><input type="checkbox" data-pf="betalt"${p.betalt ? ' checked' : ''}> betalt</label><button class="knap ikon" data-p="fjern-pause" aria-label="Fjern pause">${ikon('luk')}</button></div>`).join('');
     };
     const tegnDatoer = () => { const d = $('[data-p=datoer]'); if (d) d.innerHTML = f.ekstraDatoer.map((x, i) => `<span class="raekke tæt" data-i="${i}"><input type="date" value="${U.esc(x)}" data-df style="width:auto"><button class="knap ikon" data-p="fjern-dato" aria-label="Fjern dato">${ikon('luk')}</button></span>`).join(''); };
+    const tegnIntervaller = () => {
+      const b = $('[data-p=intervaller]'); if (!b) return;
+      b.innerHTML = f.ekstraIntervaller.map((iv, i) => `<div class="gitter g3" style="gap:10px;align-items:end" data-iv="${i}">
+        <div class="felt"><label for="p-iv-s${i}">Start, interval ${i + 2}</label><input id="p-iv-s${i}" inputmode="decimal" autocomplete="off" placeholder="fx 13.30" value="${U.esc(U.fmtTid(iv.start || ''))}" data-ivf="start"></div>
+        <div class="felt"><label for="p-iv-e${i}">Slut, interval ${i + 2}</label><input id="p-iv-e${i}" inputmode="decimal" autocomplete="off" placeholder="fx 21.00" value="${U.esc(U.fmtTid(iv.slut || ''))}" data-ivf="slut"></div>
+        <div><button class="knap ikon" data-p="fjern-interval" aria-label="Fjern interval ${i + 2}">${ikon('slet')}</button></div></div>`).join('');
+    };
     const tegnVarighed = () => {
+      $('[data-p=intervaller]')?.classList.toggle('skjult', f.kunVarighed);
+      $('[data-p=interval-knap]')?.classList.toggle('skjult', f.kunVarighed);
       $('[data-p=tider]').classList.toggle('skjult', f.kunVarighed);
       $('[data-p=varighedboks]').classList.toggle('skjult', !f.kunVarighed);
       $('[data-p=skift-varighed]').textContent = f.kunVarighed ? 'Registrér med start- og sluttidspunkt' : 'Jeg kender kun den samlede arbejdstid';
@@ -1903,14 +1914,37 @@ const PANEL = GS.PANEL = (() => {
       f.varighed = $('#p-varighed').value; f.tilDato = $('#p-tildato').value; f.anledning = $('#p-anl').value.trim(); f.arbejdstype = $('#p-type').value; f.bemaerkning = $('#p-bem').value; f.konstitution = $('#p-konst').checked;
       el.querySelectorAll('[data-p=pauser] [data-i]').forEach(row => { const p = f.pauser[+row.dataset.i]; p.start = row.querySelector('[data-pf=start]').value; p.slut = row.querySelector('[data-pf=slut]').value; p.betalt = row.querySelector('[data-pf=betalt]').checked; });
       el.querySelectorAll('[data-p=datoer] [data-i]').forEach(row => { f.ekstraDatoer[+row.dataset.i] = row.querySelector('[data-df]').value; });
+      el.querySelectorAll('[data-iv]').forEach(row => { const iv = f.ekstraIntervaller[+row.dataset.iv]; iv.start = row.querySelector('[data-ivf=start]').value; iv.slut = row.querySelector('[data-ivf=slut]').value; });
+    };
+    /** Beregner de ekstra intervaller samme dag og samler fejl og overlap */
+    const beregnIntervaller = (b) => {
+      if (f.kunVarighed || !f.ekstraIntervaller.length) return { liste: [], fejl: [], sum: 0 };
+      const liste = [], fejl = [];
+      const alle = b.r.start_tid && !b.fejl.length ? [{ nr: 1, iv: BEREGN.interval(b.r) }] : [];
+      f.ekstraIntervaller.forEach((x, i) => {
+        const bi = beregn({ ...f, start: x.start, slut: x.slut, pause: '', pauser: [], kunVarighed: false }, null);
+        for (const fe of bi.fejl) fejl.push(`Interval ${i + 2}: ${fe.charAt(0).toLowerCase() + fe.slice(1)}`);
+        if (!bi.fejl.length) {
+          const iv = BEREGN.interval(bi.r);
+          for (const a of alle) if (a.iv[0] < iv[1] && iv[0] < a.iv[1]) fejl.push(`Interval ${i + 2} overlapper interval ${a.nr}.`);
+          alle.push({ nr: i + 2, iv });
+          liste.push(bi);
+        }
+      });
+      return { liste, fejl, sum: liste.reduce((s, x) => s + (x.eff || 0), 0) };
     };
     let visFejl = false;
     const opdater = () => {
       læs();
       const b = beregn(f, id);
+      const ivb = beregnIntervaller(b);
+      b.fejl.push(...ivb.fejl); b.intervaller = ivb.liste;
+      for (const x of ivb.liste) for (const o of x.overlap) if (!b.overlap.includes(o)) b.overlap.push(o);
       const linjer = [];
-      if (b.eff != null) linjer.push(`<div>Effektiv arbejdstid <b>${U.fmtVarighed(b.eff).replace(':', ' t ')} min</b>${b.r.start_tid ? ` · ${U.fmtTid(b.r.start_tid)}–${U.fmtTid(b.r.slut_tid)}` : ''}</div>`);
+      if (ivb.liste.length && b.eff != null) linjer.push(`<div>Effektiv arbejdstid i alt <b>${U.fmtVarighed(b.eff + ivb.sum).replace(':', ' t ')} min</b> i ${ivb.liste.length + 1} intervaller</div>`);
+      if (b.eff != null) linjer.push(`<div${ivb.liste.length ? ' class="lille daempet"' : ''}>${ivb.liste.length ? 'Interval 1' : 'Effektiv arbejdstid'} <b>${U.fmtVarighed(b.eff).replace(':', ' t ')} min</b>${b.r.start_tid ? ` · ${U.fmtTid(b.r.start_tid)}–${U.fmtTid(b.r.slut_tid)}` : ''}</div>`);
       else linjer.push(`<div class="daempet">${U.esc((f.start || f.slut || f.kunVarighed) && b.fejl.length ? b.fejl[0] : 'Udfyld start og slut for at se arbejdstiden.')}</div>`);
+      ivb.liste.forEach((x, i) => linjer.push(`<div class="lille daempet">Interval ${i + 2} <b>${U.fmtVarighed(x.eff).replace(':', ' t ')} min</b> · ${U.fmtTid(x.r.start_tid)}–${U.fmtTid(x.r.slut_tid)}${x.r.slut_dato !== x.r.dato ? ' (slutter næste dag)' : ''}</div>`));
       for (const i of b.info) linjer.push(`<div class="lille daempet">${U.esc(i)}</div>`);
       for (const o of b.overlap) linjer.push(`<div class="advarsel a-gul">${ikon('advarsel')}<div>Denne arbejdsperiode overlapper en eksisterende registrering: ${U.fmtDato(o.dato)} ${U.fmtTid(o.start_tid)}–${U.fmtTid(o.slut_tid)}${o.anledning ? ' (' + U.esc(o.anledning) + ')' : ''}.</div></div>`);
       $('[data-p=resultat]').innerHTML = linjer.join('');
@@ -1920,7 +1954,7 @@ const PANEL = GS.PANEL = (() => {
     const normalisérTid = inp => { const t = U.parseTid(inp.value); if (t) inp.value = U.fmtTid(t); };
     el.addEventListener('input', opdater);
     el.addEventListener('change', opdater);
-    el.addEventListener('focusout', e => { if (e.target.matches('#p-start,#p-slut,[data-pf=start],[data-pf=slut]')) { normalisérTid(e.target); opdater(); } });
+    el.addEventListener('focusout', e => { if (e.target.matches('#p-start,#p-slut,[data-pf=start],[data-pf=slut],[data-ivf]')) { normalisérTid(e.target); opdater(); } });
 
     const gem = (næste = false) => {
       visFejl = true;
@@ -1935,10 +1969,13 @@ const PANEL = GS.PANEL = (() => {
         }
         for (const x of eksisterende) if (!beholdt.has(x.id)) DATA.slet('Pauser', x.id);
       };
+      const ekstra = b.intervaller || [];
+      const opretEkstra = (d) => { const forskyd = U.dageMellem(f.dato, d); for (const x of ekstra) { const r = { ...x.r, kilde: 'manuel', dato: d, start_dato: d, slut_dato: U.datoPlus(x.r.slut_dato, forskyd) }; r.start_offset = TID.offsetFor(d, r.start_tid); r.slut_offset = TID.offsetFor(r.slut_dato, r.slut_tid); r.effektiv_min = BEREGN.effektiv(r, []); DATA.opret('Arbejdstid', r); } };
       if (id) {
         DATA.ret('Arbejdstid', id, felter);
         gemPauser(id, b.pauser, REG.pauser(id));
-        UI.besked('Registreringen er gemt.', 'ok');
+        opretEkstra(f.dato);
+        UI.besked(ekstra.length ? `Registreringen og ${ekstra.length} nye intervaller er gemt.` : 'Registreringen er gemt.', 'ok');
       } else {
         const datoer = [f.dato, ...f.ekstraDatoer.filter(d => U.erGyldigDato(d) && d !== f.dato)];
         for (const d of datoer) {
@@ -1948,9 +1985,11 @@ const PANEL = GS.PANEL = (() => {
           if (r.start_tid) { r.start_offset = TID.offsetFor(d, r.start_tid); r.slut_offset = TID.offsetFor(r.slut_dato, r.slut_tid); r.effektiv_min = BEREGN.effektiv(r, b.pauser.map(p => ({ ...p, start_dato: U.datoPlus(p.start_dato, forskyd), slut_dato: U.datoPlus(p.slut_dato, forskyd) }))); }
           const ny = DATA.opret('Arbejdstid', r);
           gemPauser(ny.id, b.pauser.map(p => ({ ...p, id: null, start_dato: U.datoPlus(p.start_dato, forskyd), slut_dato: U.datoPlus(p.slut_dato, forskyd) })));
+          opretEkstra(d);
         }
         if (fraTimer) DATA.fjern('Timer', fraTimer.id);
-        UI.besked(datoer.length > 1 ? `${datoer.length} registreringer er gemt.` : 'Registreringen er gemt.', 'ok');
+        const n = datoer.length * (1 + ekstra.length);
+        UI.besked(n > 1 ? `${n} registreringer er gemt.` : 'Registreringen er gemt.', 'ok');
       }
       DATA.brugAnledning(f.anledning);
       if (næste) { const d = U.datoPlus(f.dato, 1); luk(); åbn({ dato: d }); const p = aktuelt; if (p) { p.el.querySelector('#p-start').value = U.fmtTid(f.start ? U.parseTid(f.start) : ''); p.el.querySelector('#p-slut').value = U.fmtTid(f.slut ? U.parseTid(f.slut) : ''); p.el.querySelector('#p-pause').value = f.pause; p.el.querySelector('#p-anl').value = f.anledning; p.el.dispatchEvent(new Event('input')); } }
@@ -1966,11 +2005,15 @@ const PANEL = GS.PANEL = (() => {
       if (h === 'skift-varighed') { læs(); f.kunVarighed = !f.kunVarighed; tegnVarighed(); opdater(); }
       if (h === 'ny-pause') { læs(); f.pauser.push({ start: '', slut: '', betalt: false }); tegnPauser(); el.querySelector('[data-p=pauser] [data-i]:last-child input')?.focus(); }
       if (h === 'fjern-pause') { læs(); f.pauser.splice(+k.closest('[data-i]').dataset.i, 1); tegnPauser(); opdater(); }
+      if (h === 'ny-interval') { læs(); const forrige = f.ekstraIntervaller[f.ekstraIntervaller.length - 1]; f.ekstraIntervaller.push({ start: '', slut: '' }); tegnIntervaller(); el.querySelector('[data-iv]:last-child input')?.focus(); opdater(); }
+      if (h === 'fjern-interval') { læs(); f.ekstraIntervaller.splice(+k.closest('[data-iv]').dataset.iv, 1); tegnIntervaller(); opdater(); }
       if (h === 'ny-dato') { læs(); f.ekstraDatoer.push(U.datoPlus(f.ekstraDatoer[f.ekstraDatoer.length - 1] || f.dato, 1)); tegnDatoer(); opdater(); }
       if (h === 'fjern-dato') { læs(); f.ekstraDatoer.splice(+k.closest('[data-i]').dataset.i, 1); tegnDatoer(); }
       if (h === 'hent-kopi') {
         const d = $('#p-kopi').value;
-        const kandidat = REG.aktive().filter(r => r.dato === d && r.start_tid).sort((a, b) => a.start_tid.localeCompare(b.start_tid))[0];
+        const dagens = REG.aktive().filter(r => r.dato === d && r.start_tid).sort((a, b) => a.start_tid.localeCompare(b.start_tid));
+        const kandidat = dagens[0];
+        if (dagens.length > 1 && $('[data-p=intervaller]')) { læs(); f.ekstraIntervaller = dagens.slice(1).map(r => ({ start: r.start_tid, slut: r.slut_tid })); tegnIntervaller(); }
         if (!kandidat) return UI.besked('Der er ingen registrering med tidspunkter den dag.', 'advarsel');
         $('#p-start').value = U.fmtTid(kandidat.start_tid); $('#p-slut').value = U.fmtTid(kandidat.slut_tid); $('#p-pause').value = kandidat.pause_min ?? '';
         if (kandidat.anledning) $('#p-anl').value = kandidat.anledning;
@@ -1982,7 +2025,7 @@ const PANEL = GS.PANEL = (() => {
       if (h === 'slet') { if (await UI.bekræft('Slet registrering', 'Registreringen slettes. Du kan fortryde lige bagefter.', 'Slet', 'Annullér', true)) { sletReg(id); luk(); } }
       if (h === 'kasser') { if (await UI.bekræft('Kassér tidsregistrering', 'Den igangværende tidsregistrering slettes uden at blive gemt.', 'Kassér', 'Annullér', true)) { DATA.fjern('Timer', fraTimer.id); luk(); } }
     });
-    tegnPauser(); tegnDatoer(); tegnVarighed(); opdater();
+    tegnPauser(); tegnDatoer(); tegnIntervaller(); tegnVarighed(); opdater();
     setTimeout(() => (f.start ? $('#p-anl') : $('#p-start')).focus(), 0);
   }
   function sletReg(id) {
