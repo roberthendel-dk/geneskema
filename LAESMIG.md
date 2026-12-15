@@ -29,7 +29,7 @@ Appen ligger på https://roberthendel-dk.github.io/geneskema/ (brug Chrome eller
 - Vise arbejdstiden grupperet pr. ugenummer og importere historik med ugenummer (fx "Uge 23 2024" eller en kolonne med uge og en med år) som ugesummer.
 - Installeres som app (PWA) og bruges offline.
 - Vise feriesaldo: optjent ferie pr. ferieår, holdt og planlagt ferie, frister og feriefridage.
-- Ændre normtiden for en enkelt uge uden at ændre de øvrige uger.
+- Give en periode, en uge eller en enkelt dag en anden normtid, fx nedsat tid i en periode, uden at ændre den almindelige normtid.
 - Oprette lønbilag i den officielle skabelon med forhåndsvisning af rækker, aflæsningsområde, kontrolliste og filnavn. Rækker, som skabelonens formler ikke kan regne korrekt (fx morgenvagter og minuttal uden for kvarterer), blokeres med forklaring. Over 16 hverdags- eller 10 weekendrækker deles i flere bilag.
 - Kontrollere den færdige fil del for del mod originalen, før den gemmes, og gemme den i en valgt indberetningsmappe (med undermappe pr. år) eller som download.
 - Føre historik over lønbilag med status (eksporteret, indberettet, afregnet, annulleret), korrektionsnoter, ny download eller genskabelse fra øjebliksbillede og en klargjort e-mail til lønningsbogholderiet. Appen sender aldrig selv.
@@ -95,6 +95,7 @@ Login gemmes kun i browseren, aldrig i arbejdstidsfilen. Har Dropbox-appen adgan
 
 ## Versionshistorik
 
+- 15.12.2026 – Version 1.4.0: anden normtid i perioder, uger og på enkelte dage (fx nedsat tid), som procent af normal normtid eller timer pr. ugedag. Den mest specifikke ændring vinder. Vises i kalenderen og i dagens vindue, hvor normtiden også kan rettes. 141 automatiske tests.
 - 15.12.2026 – Version 1.3.0: PWA forberedt til push. Knap til installation (vejledning til iPhone og Safari), besked med "Opdatér nu" ved ny version, genveje fra hjemmeskærm og dock, kortet "App og notifikationer" med prøvenotifikation, og service worker, der kan vise pushbeskeder. Selve push er udsat, se `docs/09-pwa-og-push.md`.
 - 15.12.2026 – Version 1.2.0: nyt design. Mørk petrol menu med grupperne Tid, Tillæg og løn og Data, flade kort med kant, større og rolige tal, timebalancen som sidens markante element med farvekant for plus og minus, faste farver for lønarterne (aften lys blå, nat mørk blå, weekend rav) i grafer og kalender, og kalenderfarver, der også virker i systemets mørke tilstand.
 - 15.12.2026 – Version 1.1.0: ny side **Datafil** i menuen med fil, lagring, Dropbox, validering, backup og eksport. Profil, startsaldo og feriesaldo gemmes automatisk, når et felt forlades. Filnavnet i topbjælken fører til Datafil.

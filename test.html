@@ -1092,6 +1092,37 @@ function definer(W) {
     const d = stilleDownload(); try { const res = await LØNBILAG.eksportér(r, { b3: 'c' }); ens(d.filer.length, 1, 'flere bilag i samme eksport downloades som ZIP'); ens(res.filer.map(f => f.navn.slice(-8)), ['_01.xlsx', '_02.xlsx']); } finally { d.slut(); }
     await ventGemt();
   });
+
+  g('Anden normtid i perioder og på dage');
+  t('Procent, timer pr. ugedag, enkeltdag og den mest specifikke vinder', async () => {
+    await åbnMock(await nyModelBytes()); const { NORMUNDT } = W.GS;
+    NORM.sætRegel('2026-01-01', { 1: 444, 2: 444, 3: 444, 4: 444, 5: 444, 6: 0, 7: 0 });
+    NORMUNDT.gem({ fra: '2026-02-02', til: '2026-03-29', type: 'procent', procent: 80, bemaerkning: 'Nedsat tid' });
+    ens(NORM.dag('2026-02-03').norm, 355); ens(NORM.dag('2026-02-07').norm, 0); ens(NORM.dag('2026-01-30').norm, 444); ens(NORM.dag('2026-03-30').norm, 444);
+    ens(NORM.periode('2026-02-02', '2026-02-08').norm, 5 * 355);
+    NORMUNDT.gem({ fra: '2026-02-16', til: '2026-02-22', type: 'ugedage', dage: { 1: 360, 2: 360, 3: 0, 4: 360, 5: 360, 6: 0, 7: 0 } });
+    ens(NORM.periode('2026-02-16', '2026-02-22').norm, 4 * 360, 'ugen vinder over perioden');
+    NORMUNDT.gem({ fra: '2026-02-18', til: '2026-02-18', type: 'ugedage', dage: { 3: 120 } });
+    ens(NORM.dag('2026-02-18').norm, 120, 'dagen vinder over ugen');
+    ens(NORM.dag('2026-02-18').undtagelse.fra, '2026-02-18');
+    // Ny almindelig normtid midt i perioden: procenten følger med
+    NORM.sætRegel('2026-03-01', { 1: 480, 2: 480, 3: 480, 4: 480, 5: 480, 6: 0, 7: 0 });
+    ens(NORM.dag('2026-03-02').norm, 384);
+    const s = NORMUNDT.sum('2026-02-02', '2026-02-08'); ens([s.med, s.uden, s.dage], [1775, 2220, 7]);
+    const id = NORMUNDT.alle().find(x => x.type === 'procent').id; NORMUNDT.slet(id); ens(NORM.dag('2026-02-03').norm, 444);
+  });
+  t('Ældre ugeændringer flyttes ind og virker fortsat', async () => {
+    await åbnMock(await nyModelBytes()); const { NORMUNDT, UGENORM } = W.GS;
+    NORM.sætRegel('2026-01-01', { 1: 444, 2: 444, 3: 444, 4: 444, 5: 444, 6: 0, 7: 0 });
+    DATA.sætIndstilling('normtid_uger', JSON.stringify({ '2026-12-21': { dage: { 1: 444, 2: 444, 3: 0, 4: 0, 5: 444, 6: 0, 7: 0 }, bemaerkning: 'Jul' } }));
+    ens(NORM.periode('2026-12-21', '2026-12-27').norm, 3 * 444);
+    ens(NORMUNDT.alle().length, 1);
+    NORMUNDT.gem({ fra: '2026-06-12', til: '2026-06-12', type: 'ugedage', dage: { 5: 0 } });
+    ens(DATA.indstilling('normtid_uger'), null, 'gammel nøgle ryddet'); ens(NORMUNDT.alle().length, 2);
+    ens(NORM.periode('2026-12-21', '2026-12-27').norm, 3 * 444);
+    UGENORM.fjern('2026-12-21'); ens(NORMUNDT.alle().length, 1);
+    await ventGemt();
+  });
 }
 
 async function kør() {

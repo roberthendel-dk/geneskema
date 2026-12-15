@@ -317,6 +317,8 @@ tfoot th,tfoot td{border-top:1px solid var(--input-linje)}
 .kdag.weekend{background:var(--flade-2)}
 .graf svg rect.sf{fill:var(--accent)}.graf svg rect.sn{fill:var(--input-linje)}.graf .sw.sf{background:var(--accent)}.graf .sw.sn{background:var(--input-linje)}
 .kdag{border-radius:9px}
+.kdag.norm-aendret{box-shadow:inset 0 -3px 0 var(--accent)}
+.ksignatur i.norm-aendret{box-shadow:inset 0 -3px 0 var(--accent);background:var(--flade)}
 .kdag.idag{outline-color:var(--accent);outline-width:2px}
 .kdag.periode{background-image:repeating-linear-gradient(135deg,transparent 0 6px,color-mix(in srgb,var(--accent) 8%,transparent) 6px 12px)}
 
@@ -360,7 +362,7 @@ tfoot th,tfoot td{border-top:1px solid var(--input-linje)}
    GRUNDLAG
    ================================================================ */
 const GS = window.GS = {};
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 const SKEMA_VERSION = 3;
 const TESTTILSTAND = /[?&]test\b/.test(location.search);
 GS.APP_VERSION = APP_VERSION; GS.SKEMA_VERSION = SKEMA_VERSION;
@@ -2399,16 +2401,32 @@ const NORM = GS.NORM = (() => {
     let hn = {}; try { hn = JSON.parse(DATA.indstilling('helligdag_normtid') || '{}'); } catch (e) { }
     const perioder = DATA.aktive('Arbejdstid').filter(r => !r.start_tid && r.slut_dato && r.slut_dato > r.dato);
     let uger = {}; try { uger = JSON.parse(DATA.indstilling('normtid_uger') || '{}'); } catch (e) { }
-    idx = { tab: DATA.tabeller, arb, fra, pauser, regler, typer, hn, perioder, uger };
+    // Undtagelser fra normtiden: perioder, uger og enkeltdage. Ældre ugeændringer regnes som undtagelser
+    let undtagelser = []; try { undtagelser = JSON.parse(DATA.indstilling('normtid_undtagelser') || '[]'); } catch (e) { }
+    for (const [m, u] of Object.entries(uger)) if (u && u.dage && !undtagelser.some(x => x.id === 'uge-' + m)) undtagelser.push({ id: 'uge-' + m, fra: m, til: U.datoPlus(m, 6), type: 'ugedage', dage: u.dage, bemaerkning: u.bemaerkning || null, oprettet: '' });
+    undtagelser = undtagelser.filter(x => x && U.erGyldigDato(x.fra) && U.erGyldigDato(x.til) && x.fra <= x.til)
+      .map(x => ({ ...x, længde: U.dageMellem(x.fra, x.til) }))
+      .sort((a, b) => a.længde - b.længde || String(b.oprettet || '').localeCompare(String(a.oprettet || '')));
+    idx = { tab: DATA.tabeller, arb, fra, pauser, regler, typer, hn, perioder, uger, undtagelser };
     idxRev = DATA.rev;
     return idx;
   }
-  function grund(d, udenUge = false) {
+  /** Normtiden efter de almindelige regler (uden undtagelser) */
+  function regelGrund(d) {
     const I = indeks(), wd = U.ugedag(d);
-    const uge = I.uger[U.mandag(d)];
-    if (!udenUge && uge && uge.dage && uge.dage[wd] != null) return Number(uge.dage[wd]) || 0;
     const r = I.regler.find(r => r.gyldig_fra && r.gyldig_fra <= d && (!r.gyldig_til || d <= r.gyldig_til) && Number(r.ugedag) === wd);
     return r ? Number(r.normerede_min) || 0 : null;
+  }
+  /** Den mest specifikke undtagelse, der dækker dagen (kortest periode, nyeste først) */
+  function undtagelse(d) { return indeks().undtagelser.find(x => x.fra <= d && d <= x.til) || null; }
+  function grund(d, udenUndtagelse = false) {
+    const g = regelGrund(d);
+    if (udenUndtagelse) return g;
+    const u = undtagelse(d);
+    if (!u) return g;
+    if (u.type === 'procent') return g == null ? null : Math.round(g * (Number(u.procent) || 0) / 100);
+    const v = u.dage?.[U.ugedag(d)];
+    return v == null ? g : Number(v) || 0;
   }
   function startDato() {
     const s = DATA.indstilling('startsaldo_dato');
@@ -2449,7 +2467,7 @@ const NORM = GS.NORM = (() => {
     norm = Math.max(0, norm - reduceret);
     faktisk += somArbejde;
     const periode = I.perioder.find(p => p.dato <= d && d <= p.slut_dato) || null;
-    return { dato: d, grund: g, helligdag: h, helligRegel: hr, norm, faktisk, diff: faktisk - norm, arbejde, fravær, somArbejde, reduceret, periode };
+    return { dato: d, grund: g, undtagelse: undtagelse(d), helligdag: h, helligRegel: hr, norm, faktisk, diff: faktisk - norm, arbejde, fravær, somArbejde, reduceret, periode };
   }
   function periode(fra, til) {
     let norm = 0, faktisk = 0;
@@ -2491,7 +2509,7 @@ const NORM = GS.NORM = (() => {
     const forrige = sæt[i + 1];
     if (forrige) for (const id of forrige.ids) DATA.ret('Normtid', id, { gyldig_til: sæt[i - 1] ? U.datoPlus(sæt[i - 1].fra, -1) : null });
   }
-  return { indeks, grund, dag, periode, saldo, saldoSlut, startDato, startSaldo, sætRegel, regelsæt, sletRegelsæt, helligRegel };
+  return { undtagelse, regelGrund, indeks, grund, dag, periode, saldo, saldoSlut, startDato, startSaldo, sætRegel, regelsæt, sletRegelsæt, helligRegel };
 })();
 REG.effektiv = r => BEREGN.effektiv(r, NORM.indeks().pauser.get(r.id) || []);
 
@@ -2654,7 +2672,8 @@ function dagCelle(d, { ude = false, kompakt = false } = {}) {
     if (x.arbejde.length) linjer.push(`<span class="ktid">${U.fmtVarighed(x.faktisk - x.somArbejde)}</span>`);
   }
   if (x.periode) kl.push('periode');
-  const titel = [U.fmtDato(d, 'lang'), h?.navn, ...x.fravær.map(f => FRAVÆR.navn(f.type)), x.arbejde.length ? 'Arbejdstid ' + U.fmtVarighed(x.faktisk) : '', konst ? 'Konstitution' : ''].filter(Boolean).join(' · ');
+  if (x.undtagelse && x.grund !== NORM.grund(d, true)) { kl.push('norm-aendret'); if (!kompakt) linjer.push(`<span class="knavn">Normtid ${U.fmtVarighed(x.grund || 0)}</span>`); }
+  const titel = [U.fmtDato(d, 'lang'), h?.navn, x.undtagelse && x.grund !== NORM.grund(d, true) ? 'Anden normtid ' + U.fmtVarighed(x.grund || 0) : '', ...x.fravær.map(f => FRAVÆR.navn(f.type)), x.arbejde.length ? 'Arbejdstid ' + U.fmtVarighed(x.faktisk) : '', konst ? 'Konstitution' : ''].filter(Boolean).join(' · ');
   return `<button class="${kl.join(' ')}" data-h="aabn-dag" data-dato="${d}" title="${U.esc(titel)}" aria-label="${U.esc(titel)}"><b>${+d.slice(8)}</b>${linjer.join('')}<span class="kprik">${konst ? '<i class="p-konst"></i>' : ''}${note ? '<i class="p-note"></i>' : ''}${x.helligRegel === 'ikke_valgt' && (x.grund || 0) > 0 ? '<i class="p-adv"></i>' : ''}</span></button>`;
 }
 SKÆRM.kalender = () => {
@@ -2712,7 +2731,7 @@ SKÆRM.kalender = () => {
       <div class="raekke tæt spring"><button class="knap" data-h="ny-fravaer">Registrér fravær</button><button class="knap primaer" data-h="ny-registrering">${ikon('plus')}Arbejdstid</button></div>
     </div>
     ${indhold}
-    <div class="ksignatur lille daempet"><span><i class="f-ferie"></i>Ferie</span><span><i class="f-syg"></i>Sygdom</span><span><i class="f-afsp"></i>Afspadsering</span><span><i class="f-kursus"></i>Kursus</span><span><i class="f-fri"></i>Fridag/andet</span><span><i class="hellig"></i>Helligdag</span><span><i class="saerlig"></i>Særlig dag</span><span><i class="p-gene rund"></i>Genetimer</span><span><i class="p-konst rund"></i>Konstitution</span><span><i class="p-note rund"></i>Bemærkning</span></div>
+    <div class="ksignatur lille daempet"><span><i class="f-ferie"></i>Ferie</span><span><i class="f-syg"></i>Sygdom</span><span><i class="f-afsp"></i>Afspadsering</span><span><i class="f-kursus"></i>Kursus</span><span><i class="f-fri"></i>Fridag/andet</span><span><i class="hellig"></i>Helligdag</span><span><i class="saerlig"></i>Særlig dag</span><span><i class="norm-aendret"></i>Anden normtid</span><span><i class="p-gene rund"></i>Genetimer</span><span><i class="p-konst rund"></i>Konstitution</span><span><i class="p-note rund"></i>Bemærkning</span></div>
   </div>`;
 };
 HANDLINGER['kal-visning'] = el => { KAL.visning = el.dataset.v; UI.tegn(); };
@@ -5671,6 +5690,153 @@ SKÆRM.data = () => {
       </div>
     </div></div>`;
   return dataFørPwa().replace('<div class="kort" id="dropbox">', kort + '<div class="kort" id="dropbox">');
+};
+
+
+/* ================================================================
+   NORMTID FOR PERIODER, UGER OG DAGE (undtagelser fra normtiden)
+   ================================================================ */
+const NORMUNDT = GS.NORMUNDT = {
+  alle() {
+    let l = []; try { l = JSON.parse(DATA.indstilling('normtid_undtagelser') || '[]'); } catch (e) { }
+    // Ældre ugeændringer flyttes ind i listen første gang
+    let uger = {}; try { uger = JSON.parse(DATA.indstilling('normtid_uger') || '{}'); } catch (e) { }
+    for (const [m, u] of Object.entries(uger)) if (u?.dage && !l.some(x => x.id === 'uge-' + m)) l.push({ id: 'uge-' + m, fra: m, til: U.datoPlus(m, 6), type: 'ugedage', dage: u.dage, bemaerkning: u.bemaerkning || null, oprettet: '' });
+    return l.sort((a, b) => b.fra.localeCompare(a.fra));
+  },
+  gemListe(l) {
+    DATA.sætIndstilling('normtid_undtagelser', l.length ? JSON.stringify(l.map(({ længde, ...x }) => x)) : null);
+    if (DATA.indstilling('normtid_uger')) DATA.sætIndstilling('normtid_uger', null);
+  },
+  gem(u) {
+    const l = NORMUNDT.alle().filter(x => x.id !== u.id);
+    l.push({ ...u, id: u.id || U.id('norm'), oprettet: TID.nuISO() });
+    NORMUNDT.gemListe(l);
+  },
+  slet(id) { NORMUNDT.gemListe(NORMUNDT.alle().filter(x => x.id !== id)); },
+  /** Normtid i alt for perioden med og uden undtagelsen */
+  sum(fra, til) {
+    let med = 0, uden = 0, dage = 0;
+    for (let d = fra; d <= til && dage < 800; d = U.datoPlus(d, 1)) { dage++; med += NORM.grund(d) || 0; uden += NORM.grund(d, true) || 0; }
+    return { med, uden, dage };
+  },
+  beskriv(u) {
+    if (u.type === 'procent') return `${U.fmtTal(Number(u.procent))} % af normal normtid`;
+    const d = u.dage || {}, vals = [1, 2, 3, 4, 5, 6, 7].map(w => d[w]);
+    if (u.fra === u.til) return U.fmtVarighed(Number(d[U.ugedag(u.fra)]) || 0) + ' denne dag';
+    return vals.map((v, i) => v == null ? null : `${U.UGEDAGE_KORT[i + 1]} ${U.fmtVarighed(Number(v) || 0)}`).filter(Boolean).join(', ');
+  },
+};
+/* Ugeændringer bruger nu samme liste */
+UGENORM.alle = () => Object.fromEntries(NORMUNDT.alle().filter(x => x.type === 'ugedage' && U.ugedag(x.fra) === 1 && x.til === U.datoPlus(x.fra, 6)).map(x => [x.fra, { dage: x.dage, bemaerkning: x.bemaerkning }]));
+UGENORM.sæt = (mandag, dage, bemærkning = null) => { const eks = NORMUNDT.alle().find(x => x.fra === mandag && x.til === U.datoPlus(mandag, 6) && x.type === 'ugedage'); NORMUNDT.gem({ id: eks?.id, fra: mandag, til: U.datoPlus(mandag, 6), type: 'ugedage', dage, bemaerkning: bemærkning || null }); };
+UGENORM.fjern = mandag => { const eks = NORMUNDT.alle().find(x => x.fra === mandag && x.til === U.datoPlus(mandag, 6) && x.type === 'ugedage'); if (eks) NORMUNDT.slet(eks.id); };
+UGENORM.grundlag = mandag => { const ud = {}; for (let wd = 1; wd <= 7; wd++) ud[wd] = NORM.grund(U.datoPlus(mandag, wd - 1), true) ?? 0; return ud; };
+
+/** Dialog til at oprette eller rette en undtagelse. fra/til foreslås; id = ret en eksisterende */
+function normUndtagelseDialog({ id = null, fra = null, til = null } = {}) {
+  const eks = id ? NORMUNDT.alle().find(x => x.id === id) : null;
+  const start = eks?.fra || fra || U.mandag(TID.idag());
+  const t = { fra: start, til: eks?.til || til || (fra ? fra : U.datoPlus(start, 27)), type: eks?.type || 'procent', procent: eks?.procent ?? 80, dage: eks?.dage || null, bemaerkning: eks?.bemaerkning || '' };
+  const enDag = () => t.fra === t.til;
+  const grundDage = () => { const g = {}; for (let i = 0; i < 7; i++) { const d = U.datoPlus(t.fra, i); g[U.ugedag(d)] = NORM.grund(d, true) ?? 0; } return g; };
+  const tegn = () => {
+    const g = grundDage();
+    const dage = t.dage || g;
+    const wd = U.ugedag(t.fra);
+    return `<h2>${eks ? 'Ret anden normtid' : 'Anden normtid i en periode'}</h2>
+      <p class="lille daempet" style="margin:0">Gælder kun de valgte dage. Før og efter følger normtiden de almindelige regler. Den mest specifikke ændring vinder, fx en enkelt dag inde i en periode.</p>
+      <div class="raekke"><div class="felt"><label for="nu-fra">Fra og med</label><input type="date" id="nu-fra" value="${t.fra}" style="width:auto"></div>
+        <div class="felt"><label for="nu-til">Til og med</label><input type="date" id="nu-til" value="${t.til}" style="width:auto"></div>
+        <div class="raekke tæt" style="align-self:end"><button class="knap lille" data-genvej="dag">Kun fra-dagen</button><button class="knap lille" data-genvej="uge">Hele ugen</button><button class="knap lille" data-genvej="maaned">Resten af måneden</button></div></div>
+      ${enDag() ? `<div class="felt" style="max-width:260px"><label for="nu-dag">Normtid ${U.esc(U.fmtDato(t.fra, 'lang'))}</label><input id="nu-dag" value="${U.fmtVarighed(t.type === 'procent' ? Math.round((g[wd] || 0) * t.procent / 100) : (dage[wd] ?? 0))}" placeholder="t:mm"><div class="hjaelp">Normalt ${U.fmtVarighed(g[wd] || 0)}. Skriv 0:00, hvis dagen ikke har normtid.</div></div>`
+      : `<div class="raekke"><label class="afkryds"><input type="radio" name="nu-type" value="procent"${t.type === 'procent' ? ' checked' : ''}> Procent af normal normtid</label><label class="afkryds"><input type="radio" name="nu-type" value="ugedage"${t.type === 'ugedage' ? ' checked' : ''}> Timer pr. ugedag</label></div>
+        ${t.type === 'procent' ? `<div class="felt" style="max-width:220px"><label for="nu-pct">Procent</label><input id="nu-pct" inputmode="decimal" value="${U.fmtTal(t.procent)}"><div class="hjaelp">Fx 80 for nedsat tid til 4 af 5 dage. Normtiden pr. dag ganges med procenten.</div></div>`
+          : `<div class="gitter" style="grid-template-columns:repeat(7,minmax(0,1fr));gap:6px">${[1, 2, 3, 4, 5, 6, 7].map(w => `<div class="felt"><label for="nu-d${w}">${U.UGEDAGE_KORT[w]}</label><input id="nu-d${w}" value="${U.fmtVarighed(dage[w] ?? 0)}" placeholder="t:mm"><div class="hjaelp">normalt ${U.fmtVarighed(g[w] || 0)}</div></div>`).join('')}</div>`}`}
+      <div class="felt"><label for="nu-bem">Bemærkning</label><input id="nu-bem" value="${U.esc(t.bemaerkning)}" placeholder="fx Nedsat tid efter sygdom, aftalt med chefen"></div>
+      <div id="nu-vis" class="resultat"></div>
+      <div id="nu-fejl"></div>
+      <div class="fod">${eks ? '<button class="knap fare" data-v="slet" style="margin-right:auto">Slet ændringen</button>' : ''}<button class="knap" data-v="nej">Annullér</button><button class="knap primaer" data-v="ja">Gem</button></div>`;
+  };
+  const { el, luk } = UI.dialog('', { bred: true });
+  const læs = () => {
+    t.fra = el.querySelector('#nu-fra').value || t.fra; t.til = el.querySelector('#nu-til').value || t.til;
+    t.bemaerkning = el.querySelector('#nu-bem').value.trim();
+    const r = el.querySelector('input[name=nu-type]:checked'); if (r) t.type = r.value;
+    const p = el.querySelector('#nu-pct'); if (p) { const n = Number(p.value.replace(',', '.')); if (Number.isFinite(n)) t.procent = n; }
+    const ds = {}; let fejl = null;
+    for (let w = 1; w <= 7; w++) { const i = el.querySelector('#nu-d' + w); if (!i) continue; const m = i.value.trim() === '' ? 0 : U.parseVarighed(i.value.trim()); if (m == null || m > 1440) fejl = `${U.UGEDAGE[w]}: skriv normtiden som t:mm, fx 6:00.`; else ds[w] = m; }
+    if (Object.keys(ds).length) t.dage = ds;
+    const dg = el.querySelector('#nu-dag');
+    if (dg) { const m = dg.value.trim() === '' ? 0 : U.parseVarighed(dg.value.trim()); if (m == null || m > 1440) fejl = 'Skriv normtiden som t:mm, fx 3:42.'; else { t.type = 'ugedage'; t.dage = { [U.ugedag(t.fra)]: m }; } }
+    return fejl;
+  };
+  const vis = () => {
+    const e = el.querySelector('#nu-vis'); if (!e) return;
+    if (!(U.erGyldigDato(t.fra) && U.erGyldigDato(t.til)) || t.fra > t.til) { e.textContent = 'Vælg en gyldig periode.'; return; }
+    // Beregn som om ændringen var gemt
+    let med = 0, uden = 0, n = 0;
+    for (let d = t.fra; d <= t.til && n < 800; d = U.datoPlus(d, 1), n++) {
+      const g = NORM.grund(d, true) || 0; uden += g;
+      med += t.type === 'procent' ? Math.round(g * (t.procent || 0) / 100) : (t.dage?.[U.ugedag(d)] ?? g);
+    }
+    e.innerHTML = `<div>Normtid i perioden (${n} ${n === 1 ? 'dag' : 'dage'}): <b>${U.fmtVarighed(med)}</b> i stedet for ${U.fmtVarighed(uden)}</div><div class="daempet">Forskel for timebalancen: ${U.fmtVarighed(med - uden, true)}</div>`;
+  };
+  const bind = () => {
+    el.innerHTML = tegn(); vis();
+    const igen = () => { const f = læs(); el.querySelector('#nu-fejl').innerHTML = f ? advarselBoks(U.esc(f), 'roed') : ''; vis(); };
+    el.querySelectorAll('#nu-fra,#nu-til,input[name=nu-type]').forEach(i => i.onchange = () => { const før = enDag(); const f = læs(); if (t.til < t.fra) t.til = t.fra; if (før !== enDag() || i.name === 'nu-type') { if (i.name === 'nu-type' && t.type === 'ugedage') t.dage = null; bind(); } else igen(); });
+    el.querySelectorAll('#nu-pct,[id^=nu-d],#nu-dag').forEach(i => i.oninput = igen);
+    el.querySelectorAll('[data-genvej]').forEach(b => b.onclick = () => { læs(); const g = b.dataset.genvej; if (g === 'dag') t.til = t.fra; if (g === 'uge') { t.fra = U.mandag(t.fra); t.til = U.datoPlus(t.fra, 6); } if (g === 'maaned') t.til = U.datoPlus(U.datoPlus(t.fra.slice(0, 8) + '28', 4).slice(0, 8) + '01', -1); t.dage = null; bind(); });
+    el.querySelector('[data-v=nej]').onclick = luk;
+    const sl = el.querySelector('[data-v=slet]'); if (sl) sl.onclick = () => { NORMUNDT.slet(eks.id); luk(); UI.besked('Ændringen er slettet. Perioden følger igen de almindelige regler.', 'ok'); };
+    el.querySelector('[data-v=ja]').onclick = () => {
+      const f = læs(); if (f) { el.querySelector('#nu-fejl').innerHTML = advarselBoks(U.esc(f), 'roed'); return; }
+      if (!(U.erGyldigDato(t.fra) && U.erGyldigDato(t.til)) || t.fra > t.til) { el.querySelector('#nu-fejl').innerHTML = advarselBoks('Vælg en gyldig periode.', 'roed'); return; }
+      if (U.dageMellem(t.fra, t.til) > 731) { el.querySelector('#nu-fejl').innerHTML = advarselBoks('Perioden er længere end to år. Brug i stedet en ny normtid fra en dato under Normtid og timebalance.', 'roed'); return; }
+      if (t.type === 'procent' && !(t.procent >= 0 && t.procent <= 200)) { el.querySelector('#nu-fejl').innerHTML = advarselBoks('Procenten skal være mellem 0 og 200.', 'roed'); return; }
+      const u = { id: eks?.id, fra: t.fra, til: t.til, type: t.type, bemaerkning: t.bemaerkning || null };
+      if (t.type === 'procent') u.procent = t.procent; else u.dage = t.dage || grundDage();
+      NORMUNDT.gem(u); luk();
+      const s = NORMUNDT.sum(t.fra, t.til);
+      UI.besked(`Normtiden ${t.fra === t.til ? U.fmtDato(t.fra, 'tal') : U.fmtDato(t.fra, 'tal') + '–' + U.fmtDato(t.til, 'tal')} er gemt: ${U.fmtVarighed(s.med)} i stedet for ${U.fmtVarighed(s.uden)}.`, 'ok');
+    };
+  };
+  bind();
+}
+HANDLINGER['norm-undtagelse'] = el => normUndtagelseDialog({ id: el?.dataset?.id || null, fra: el?.dataset?.fra || null, til: el?.dataset?.til || null });
+HANDLINGER['norm-uge'] = el => { const m = U.mandag(el?.dataset?.dato || TID.idag()); normUndtagelseDialog({ fra: m, til: U.datoPlus(m, 6) }); };
+
+/* Indstillinger: liste over ændringer i stedet for kun uger */
+const indstillingerFørUndt = SKÆRM.indstillinger;
+SKÆRM.indstillinger = () => {
+  const html = indstillingerFørUndt();
+  const a = html.indexOf('<h3>Uger med ændret normtid</h3>'), b = html.indexOf('<h3>Startsaldo</h3>');
+  if (a < 0 || b < 0) return html;
+  const l = NORMUNDT.alle();
+  const blok = `<h3>Perioder og dage med anden normtid</h3>
+    ${l.length ? `<div class="tabelboks"><table><thead><tr><th>Periode</th><th>Normtid</th><th class="n">I alt</th><th class="n">Normalt</th><th>Bemærkning</th><th></th></tr></thead><tbody>${l.map(u => { const s = NORMUNDT.sum(u.fra, u.til); const aktiv = u.fra <= TID.idag() && TID.idag() <= u.til; return `<tr><td style="white-space:nowrap">${u.fra === u.til ? U.fmtDato(u.fra, 'tal') : `${U.fmtDato(u.fra, 'tal')}–${U.fmtDato(u.til, 'tal')}`}${aktiv ? ' <span class="maerke m-blaa">nu</span>' : ''}</td><td class="lille">${U.esc(NORMUNDT.beskriv(u))}</td><td class="n">${U.fmtVarighed(s.med)}</td><td class="n daempet">${U.fmtVarighed(s.uden)}</td><td class="lille">${U.esc(u.bemaerkning || '')}</td><td class="n"><button class="knap lille" data-h="norm-undtagelse" data-id="${U.esc(u.id)}">Ret</button></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="lille daempet" style="margin:0 0 8px">Ingen. Brug det, når normtiden er anderledes i en periode, fx nedsat tid, eller på enkelte dage.</p>'}
+    <div class="raekke" style="margin:8px 0 4px"><button class="knap" data-h="norm-undtagelse">${ikon('plus')}Anden normtid i en periode</button><button class="knap" data-h="norm-uge">Ret en uge</button><button class="knap" data-h="norm-undtagelse" data-fra="${TID.idag()}" data-til="${TID.idag()}">Ret en dag</button></div>
+    `;
+  return html.slice(0, a) + blok + html.slice(b);
+};
+
+/* Dagens vindue: vis ændret normtid og giv mulighed for at rette den */
+const dagÅbnFørUndt = DAG.åbn;
+DAG.åbn = d => {
+  const r = dagÅbnFørUndt(d);
+  const dlg = [...document.querySelectorAll('.dialog')].pop(); if (!dlg) return r;
+  const u = NORM.undtagelse(d);
+  const fod = dlg.querySelector('.fod'); const lukKnap = fod?.querySelector('[data-d=luk]');
+  if (fod && lukKnap) {
+    const b = document.createElement('button'); b.className = 'knap'; b.textContent = u ? 'Ret normtid' : 'Anden normtid';
+    b.onclick = () => { lukKnap.click(); normUndtagelseDialog(u ? { id: u.id } : { fra: d, til: d }); };
+    fod.insertBefore(b, lukKnap);
+  }
+  if (u) {
+    const tb = dlg.querySelector('table'); if (tb) tb.insertAdjacentHTML('afterend', `<p class="lille" style="margin:0"><span class="maerke m-blaa">Anden normtid</span> ${U.esc(NORMUNDT.beskriv(u))}${u.fra !== u.til ? ` (${U.fmtDato(u.fra, 'tal')}–${U.fmtDato(u.til, 'tal')})` : ''}${u.bemaerkning ? ` · ${U.esc(u.bemaerkning)}` : ''}. Normalt ${U.fmtVarighed(NORM.grund(d, true) || 0)}.</p>`);
+  }
+  return r;
 };
 
 /* ================================================================

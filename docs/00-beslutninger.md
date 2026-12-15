@@ -190,6 +190,7 @@ Kravspecifikationen dækker registrering af ferie og feriefridage, men ikke en s
 | T43 | Statistik beregnes ved visning og gemmes ikke. Grafer er simple SVG uden bibliotek. Eksport som CSV (semikolon, decimalkomma, BOM) eller Excel | §29 |
 | T44 | Ugenumre ved import: en række uden dato, men med ugenummer, bliver en ugesum mandag–søndag (ISO 8601). Året tages fra ugeværdien, en årskolonne eller et standardår | Brugerønske 15.12.2026 |
 | T45 | PWA: service worker cacher kun appens egne filer, netværk først for siden selv. Dropbox og andre tjenester går altid direkte | §43 |
+| T46 | Anden normtid gemmes som undtagelser i indstillingen `normtid_undtagelser` (fra, til, procent eller minutter pr. ugedag). Den korteste periode, der dækker dagen, vinder. Ældre ugeændringer (`normtid_uger`) flyttes ind automatisk | Brugerønske 15.12.2026 |
 | T39 | Annullering af en eksport, der ikke er sendt, sætter tillæggene tilbage til "klar". Status "indberettet" sættes kun, når brugeren bekræfter, at bilaget er sendt | §24 |
 | T11 | `tools/genberegn.py` (Python + LibreOffice headless) bruges til at efterregne lønbilag i testene. Det er ikke en del af appen | Kravet om at sammenligne med skabelonens faktiske resultater (§38) |
 
