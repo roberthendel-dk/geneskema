@@ -62,6 +62,7 @@ Brug Chrome eller Edge på en computer for at gemme direkte i filen. Safari og F
 | `docs/06-manuel-test.md` | Tjekliste til test i Excel, Dropbox og på telefon |
 | `docs/07-deployment.md` | Sådan lægges appen online, opdateres og flyttes |
 | `docs/08-acceptkriterier.md` | Status for kravspecifikationens acceptkriterier |
+| `docs/09-pwa-og-push.md` | Hvad der er klar til PWA og push, og hvad der mangler |
 | `sw.js`, `manifest.webmanifest`, `icon*` | Offlinebrug og installation som app |
 | `tests/csv/` | CSV-testfiler (dansk, engelsk, tabulator, Windows-tegnsæt, tvetydige datoer, ugenumre) |
 | `tests/xlsx/` | Excel-testfiler (dagsregistreringer, dato og tid i samme celle, ugesummer) |
@@ -94,6 +95,7 @@ Login gemmes kun i browseren, aldrig i arbejdstidsfilen. Har Dropbox-appen adgan
 
 ## Versionshistorik
 
+- 15.12.2026 – Version 1.3.0: PWA forberedt til push. Knap til installation (vejledning til iPhone og Safari), besked med "Opdatér nu" ved ny version, genveje fra hjemmeskærm og dock, kortet "App og notifikationer" med prøvenotifikation, og service worker, der kan vise pushbeskeder. Selve push er udsat, se `docs/09-pwa-og-push.md`.
 - 15.12.2026 – Version 1.2.0: nyt design. Mørk petrol menu med grupperne Tid, Tillæg og løn og Data, flade kort med kant, større og rolige tal, timebalancen som sidens markante element med farvekant for plus og minus, faste farver for lønarterne (aften lys blå, nat mørk blå, weekend rav) i grafer og kalender, og kalenderfarver, der også virker i systemets mørke tilstand.
 - 15.12.2026 – Version 1.1.0: ny side **Datafil** i menuen med fil, lagring, Dropbox, validering, backup og eksport. Profil, startsaldo og feriesaldo gemmes automatisk, når et felt forlades. Filnavnet i topbjælken fører til Datafil.
 - 15.12.2026 – Version 1.0.2: Dropbox-filvælgeren viser én mappe ad gangen i stedet for at læse hele Dropbox igennem. Lønbilag og backup lægges i `Indberetninger/` og `Backup/` ved siden af arbejdstidsfilen.

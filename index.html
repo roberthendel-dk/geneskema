@@ -360,7 +360,7 @@ tfoot th,tfoot td{border-top:1px solid var(--input-linje)}
    GRUNDLAG
    ================================================================ */
 const GS = window.GS = {};
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const SKEMA_VERSION = 3;
 const TESTTILSTAND = /[?&]test\b/.test(location.search);
 GS.APP_VERSION = APP_VERSION; GS.SKEMA_VERSION = SKEMA_VERSION;
@@ -5569,6 +5569,109 @@ UI.tegnStatus = () => {
 };
 const mobilmenuFase5 = HANDLINGER.mobilmenu;
 HANDLINGER.mobilmenu = () => { mobilmenuFase5(); const g = document.querySelector('.dialog .gitter'); if (g) g.insertAdjacentHTML('afterbegin', `<a class="knap stor" href="#data">${ikon('data')}Datafil</a>`); };
+
+
+/* ================================================================
+   PWA: installation, opdatering, genveje og forberedelse af push
+   ================================================================ */
+const PWA = GS.PWA = (() => {
+  let installEvent = null, ventende = null;
+  const ua = navigator.userAgent || '';
+  const iOS = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const installeret = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches || navigator.standalone === true;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; if (UI.side?.() === 'data') UI.tegn(); });
+  window.addEventListener('appinstalled', () => { installEvent = null; UI.besked('Appen er installeret. Du finder den blandt dine programmer eller på hjemmeskærmen.', 'ok'); if (UI.side?.() === 'data') UI.tegn(); });
+
+  async function installér() {
+    if (installEvent) { installEvent.prompt(); const r = await installEvent.userChoice.catch(() => null); installEvent = null; UI.tegn(); return r?.outcome === 'accepted'; }
+    vejledning(); return false;
+  }
+  function vejledning() {
+    const safariMac = !iOS && /Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua);
+    const tekst = iOS
+      ? '<ol style="margin:0;padding-left:18px;line-height:1.8"><li>Åbn siden i <b>Safari</b> (eller Chrome).</li><li>Tryk på <b>Del</b>-knappen (firkanten med pilen).</li><li>Vælg <b>Føj til hjemmeskærm</b> og tryk <b>Tilføj</b>.</li><li>Åbn appen fra ikonet på hjemmeskærmen.</li></ol>'
+      : safariMac ? '<ol style="margin:0;padding-left:18px;line-height:1.8"><li>Vælg <b>Arkiv → Føj til Dock</b> i Safari.</li><li>Tryk <b>Tilføj</b>.</li></ol>'
+        : '<ol style="margin:0;padding-left:18px;line-height:1.8"><li>I Chrome eller Edge: klik på installationsikonet i adresselinjen (en skærm med en pil) eller vælg <b>⋮ → Installer Arbejdstid</b>.</li><li>I Firefox kan appen ikke installeres. Brug Chrome eller Edge.</li></ol>';
+    const { el, luk } = UI.dialog(`<h2>Installér appen</h2><p style="margin:0">Som installeret app åbner Arbejdstid & Genetillæg i sit eget vindue, virker uden net og kan senere få påmindelser.</p>${tekst}<div class="fod"><button class="knap primaer" data-v="ok">OK</button></div>`);
+    el.querySelector('[data-v=ok]').onclick = luk;
+  }
+
+  /* Opdatering: en ny version venter, indtil brugeren vælger at genindlæse */
+  function visOpdatering(reg) {
+    ventende = reg.waiting;
+    UI.besked('Der er en ny version af appen.', 'info', { varig: true, handling: { tekst: 'Opdatér nu', fn: opdatér } });
+  }
+  async function opdatér() {
+    if (DATA.aendret) await GEM.gem().catch(() => { });
+    if (ventende) { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); ventende.postMessage({ type: 'SKIP_WAITING' }); setTimeout(() => location.reload(), 3000); }
+    else location.reload();
+  }
+  function registrér() {
+    if (TESTTILSTAND || !('serviceWorker' in navigator) || !(location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) return;
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      if (reg.waiting && navigator.serviceWorker.controller) visOpdatering(reg);
+      reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) visOpdatering(reg); }); });
+      // Se efter nye versioner, når appen får fokus (højst hver time)
+      let sidst = Date.now();
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - sidst > 3600000) { sidst = Date.now(); reg.update().catch(() => { }); } });
+    }).catch(e => console.warn('Service worker', e));
+  }
+
+  /* Genveje fra hjemmeskærm/dock: ?genvej=idag|start|kalender|indberetning. Køres, når en fil er åben */
+  let genvej = new URLSearchParams(location.search).get('genvej');
+  if (genvej || new URLSearchParams(location.search).has('kilde')) history.replaceState(null, '', location.pathname + location.hash);
+  function brugGenvej() {
+    if (!genvej || !DATA.åben()) return;
+    const g = genvej; genvej = null;
+    if (g === 'idag') { location.hash = '#overblik'; setTimeout(() => HANDLINGER['registrer-idag']?.(), 50); }
+    else if (g === 'start') { location.hash = '#overblik'; setTimeout(() => { if (!TIMER.aktiv()) HANDLINGER['timer-start']?.(); }, 50); }
+    else if (['kalender', 'indberetning', 'ferie', 'arbejdstid'].includes(g)) location.hash = '#' + g;
+  }
+  DATA.lyt(hvad => { if (hvad === 'indlæst') setTimeout(brugGenvej, 0); });
+
+  /* Kan denne browser modtage push? Bruges til at afprøve, før der bygges en afsender */
+  function pushStatus() {
+    const r = { notifikationer: 'Notification' in window, push: 'PushManager' in window, serviceWorker: 'serviceWorker' in navigator, installeret: installeret(), iOS, tilladelse: 'Notification' in window ? Notification.permission : 'ikke understøttet' };
+    r.klar = r.notifikationer && r.push && r.serviceWorker && (!iOS || r.installeret);
+    return r;
+  }
+  async function prøveNotifikation() {
+    if (!('Notification' in window)) return UI.besked('Denne browser kan ikke vise notifikationer.', 'advarsel');
+    let p = Notification.permission;
+    if (p === 'default') p = await Notification.requestPermission();
+    if (p !== 'granted') return UI.besked(p === 'denied' ? 'Notifikationer er slået fra for appen. De kan slås til i browserens eller telefonens indstillinger.' : 'Notifikationer blev ikke tilladt.', 'advarsel');
+    const reg = await navigator.serviceWorker?.getRegistration?.();
+    const tekst = { body: 'Sådan ser en påmindelse fra appen ud.', icon: 'icon-192.png', tag: 'proeve', lang: 'da' };
+    if (reg) await reg.showNotification('Arbejdstid & Genetillæg', tekst); else new Notification('Arbejdstid & Genetillæg', tekst);
+    UI.tegn();
+  }
+  return { installér, vejledning, registrér, pushStatus, prøveNotifikation, installeret, iOS, kanInstalleres: () => !!installEvent, opdatér };
+})();
+GS.registrerPWA = PWA.registrér;
+HANDLINGER['pwa-installer'] = () => PWA.installér();
+HANDLINGER['pwa-proeve'] = () => PWA.prøveNotifikation();
+
+/* Kort på siden Datafil: app og notifikationer */
+const dataFørPwa = SKÆRM.data;
+SKÆRM.data = () => {
+  const st = PWA.pushStatus(), ja = v => v ? '<span style="color:var(--ok)">Ja</span>' : '<span class="daempet">Nej</span>';
+  const tilladelse = { granted: '<span style="color:var(--ok)">Tilladt</span>', denied: '<span style="color:var(--roed)">Afvist</span>', default: '<span class="daempet">Ikke spurgt</span>' }[st.tilladelse] || '<span class="daempet">Ikke understøttet</span>';
+  const kort = `<div class="kort" id="app"><h2>App og notifikationer</h2>
+    <div class="gitter g2">
+      <div><table><tbody>
+        <tr><td>Installeret som app</td><td>${ja(st.installeret)}</td></tr>
+        <tr><td>Virker uden net</td><td>${ja('serviceWorker' in navigator && !!navigator.serviceWorker.controller)}</td></tr>
+        <tr><td>Notifikationer</td><td>${tilladelse}</td></tr>
+        <tr><td>Klar til push</td><td>${st.klar ? '<span style="color:var(--ok)">Ja</span>' : `<span class="daempet">Nej${st.iOS && !st.installeret ? ' (kræver hjemmeskærm)' : !st.push ? ' (browseren understøtter det ikke)' : ''}</span>`}</td></tr>
+      </tbody></table></div>
+      <div class="gitter" style="gap:10px;align-content:start">
+        ${st.installeret ? '<p class="lille daempet" style="margin:0">Appen kører som installeret app.</p>' : `<div><button class="knap primaer" data-h="pwa-installer">${ikon('plus')}Installér appen</button></div><p class="lille daempet" style="margin:0">${PWA.kanInstalleres() ? 'Browseren kan installere appen med det samme.' : PWA.iOS ? 'På iPhone og iPad installeres appen via Del → Føj til hjemmeskærm i Safari.' : 'Klik for en vejledning til din browser.'}</p>`}
+        <div><button class="knap" data-h="pwa-proeve">Vis en prøvenotifikation</button></div>
+        <p class="lille daempet" style="margin:0">Påmindelser (fx glemt stop, frister og lønbilag, der ikke er sendt) kommer i en senere version. Prøvenotifikationen viser, om din enhed kan modtage dem.</p>
+      </div>
+    </div></div>`;
+  return dataFørPwa().replace('<div class="kort" id="dropbox">', kort + '<div class="kort" id="dropbox">');
+};
 
 /* ================================================================
    OPSTART
