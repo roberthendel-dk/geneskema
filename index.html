@@ -362,7 +362,7 @@ tfoot th,tfoot td{border-top:1px solid var(--input-linje)}
    GRUNDLAG
    ================================================================ */
 const GS = window.GS = {};
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 const SKEMA_VERSION = 3;
 const TESTTILSTAND = /[?&]test\b/.test(location.search);
 GS.APP_VERSION = APP_VERSION; GS.SKEMA_VERSION = SKEMA_VERSION;
@@ -4581,11 +4581,11 @@ SKÆRM.historik = () => {
       const korr = DATA.aktive('Genetillæg').filter(g => g.eksport_id === r.id && String(g.advarsler || '').match(/kan_kraeve_korrektion|slettet_registrering/)).length;
       const [st, kl] = ST[r.status] || [r.status, 'm-graa'];
       return `<tr><td style="white-space:nowrap">${U.esc(U.fmtTidspunkt(r.eksporteret))}<div class="lille daempet mono">${U.esc(r.id.slice(-8))}</div></td>
-        <td class="mono" style="font-size:12px">${U.esc(r.filnavn)}${r.bilag_nr > 1 ? '' : ''}<div class="lille daempet">${U.esc(r.fil_placering === 'download' ? 'Downloadet' : 'Mappe: ' + (r.fil_placering || ''))} · skabelon ${U.esc(r.skabelon_version || '')}</div></td>
+        ${r.fil_placering === 'manuel' ? `<td><b>Indberettet uden for appen</b><div class="lille daempet">Markeret ${U.esc(U.fmtTidspunkt(r.oprettet || r.eksporteret))}. Der er ingen fil.</div></td>` : `<td class="mono" style="font-size:12px">${U.esc(r.filnavn)}<div class="lille daempet">${U.esc(r.fil_placering === 'download' ? 'Downloadet' : 'Mappe: ' + (r.fil_placering || ''))} · skabelon ${U.esc(r.skabelon_version || '')}</div></td>`}
         <td style="white-space:nowrap">${r.periode_fra ? U.fmtDato(r.periode_fra, 'tal') : 'Alle'}${r.periode_til ? '–' + U.fmtDato(r.periode_til, 'tal') : ''}</td>
         <td class="lille">${aflæs || '–'}</td>
         <td><span class="maerke ${kl}">${st}</span>${r.indberettet ? `<div class="lille daempet">sendt ${U.esc(U.fmtTidspunkt(r.indberettet))}</div>` : ''}${r.afregnet ? `<div class="lille daempet">afregnet ${U.esc(U.fmtTidspunkt(r.afregnet))}</div>` : ''}${korr ? `<div class="lille" style="color:var(--gul)">${korr} tillæg kan kræve korrektion</div>` : ''}${r.bemaerkning && !/^Genberegning: [abcd]$/.test(r.bemaerkning) ? `<div class="lille daempet">${U.esc(r.bemaerkning.replace(/Genberegning: [abcd]\s*/, ''))}</div>` : ''}</td>
-        <td class="n" style="white-space:nowrap"><button class="knap lille" data-h="h-hent" data-id="${r.id}">Download</button>
+        <td class="n" style="white-space:nowrap">${r.fil_placering === 'manuel' ? (r.status !== 'annulleret' ? `<button class="knap lille fare" data-h="h-status" data-v="annulleret" data-id="${r.id}">Fortryd markering</button>` : '') : `<button class="knap lille" data-h="h-hent" data-id="${r.id}">Download</button>`}
           ${r.status === 'eksporteret' ? `<a class="knap lille" href="${LØNBILAG.mailto([r])}">E-mail</a> <button class="knap lille" data-h="h-status" data-v="indberettet" data-id="${r.id}">Markér sendt</button> <button class="knap lille fare" data-h="h-status" data-v="annulleret" data-id="${r.id}">Annullér</button>` : ''}
           ${r.status === 'indberettet' ? `<button class="knap lille" data-h="h-status" data-v="afregnet" data-id="${r.id}">Markér afregnet</button>` : ''}
           ${r.status !== 'annulleret' ? `<button class="knap lille" data-h="h-korr" data-id="${r.id}">Korrektion</button>` : ''}</td></tr>`;
@@ -4613,6 +4613,8 @@ HANDLINGER['h-hent'] = async el => {
 };
 HANDLINGER['h-status'] = async el => {
   const v = el.dataset.v;
+  const manuel = DATA.find('Indberetninger', el.dataset.id)?.fil_placering === 'manuel';
+  if (manuel && v === 'annulleret') { if (!(await UI.bekræft('Fortryd markering', 'Tillæggene markeres igen som ikke indberettet og kan komme med i et lønbilag. Markeringen bliver stående i historikken som annulleret.', 'Fortryd markering', 'Behold', true))) return; return LØNBILAG.sætStatus(el.dataset.id, 'annulleret'); }
   const tekst = { indberettet: ['Markér som sendt', 'Bekræft, at lønbilaget er sendt til lønningsbogholderiet.', 'Ja, det er sendt'], afregnet: ['Markér som afregnet', 'Bekræft, at tillæggene fremgår af din lønseddel.', 'Markér afregnet'], annulleret: ['Annullér eksport', 'Eksporten annulleres, og tillæggene bliver klar til et nyt lønbilag. Gør det kun, hvis filen ikke er sendt.', 'Annullér eksporten'] }[v];
   if (!(await UI.bekræft(tekst[0], tekst[1], tekst[2], 'Fortryd', v === 'annulleret'))) return;
   LØNBILAG.sætStatus(el.dataset.id, v);
@@ -5838,6 +5840,88 @@ DAG.åbn = d => {
   }
   return r;
 };
+
+
+/* ================================================================
+   MARKÉR TILLÆG SOM INDBERETTET UDEN FOR APPEN
+   Til tillæg, der allerede er indberettet på anden vis, fx ældre data
+   ================================================================ */
+const MANUEL = GS.MANUEL = {
+  /** Tillæg, der kan markeres i perioden */
+  kandidater({ fra = '0000-01-01', til, medKontrol = true, gene = true, konst = true } = {}) {
+    GENE.synk();
+    const ok = st => st === 'klar' || (medKontrol && st === 'kræver_kontrol');
+    const gl = gene ? DATA.aktive('Genetillæg').filter(r => r.dato >= fra && r.dato <= til && ok(r.status)) : [];
+    const ko = konst ? DATA.aktive('Konstitution').filter(k => k.start_dato >= fra && k.start_dato <= til && !k.eksport_id && ok(KONST.status(k))) : [];
+    const pr = {}; for (const r of gl) pr[r.loenart] = (pr[r.loenart] || 0) + GENE.gældende(r);
+    for (const k of ko) if (k.loenart) pr[k.loenart] = (pr[k.loenart] || 0) + (Number(k.antal_enheder) || 0);
+    return { gl, ko, pr };
+  },
+  /** Opretter en indberetning uden fil og låser tillæggene */
+  markér({ fra = null, til, status = 'indberettet', dato = TID.idag(), bemærkning = '', medKontrol = true, gene = true, konst = true }) {
+    if (!U.erGyldigDato(til)) throw new Error('Vælg en gyldig til-dato.');
+    if (!['indberettet', 'afregnet'].includes(status)) throw new Error('Ukendt status.');
+    const k = MANUEL.kandidater({ fra: fra || '0000-01-01', til, medKontrol, gene, konst });
+    if (!k.gl.length && !k.ko.length) throw new Error('Der er ingen tillæg at markere i perioden.');
+    const tid = U.erGyldigDato(dato) && dato !== TID.idag() ? new Date(dato + 'T12:00:00').toISOString() : TID.nuISO();
+    const rec = DATA.opret('Indberetninger', { filnavn: 'Indberettet uden for appen', periode_fra: fra || [...k.gl.map(r => r.dato), ...k.ko.map(x => x.start_dato)].sort()[0], periode_til: til, eksporteret: tid, indberettet: tid, afregnet: status === 'afregnet' ? tid : null, status, skabelon_hash: null, skabelon_version: null, bilag_nr: 1, fil_placering: 'manuel', genskabt: false, bemaerkning: bemærkning || null });
+    for (const [la, v] of Object.entries(k.pr)) DATA.opret('Indberetningsdetaljer', { eksport_id: rec.id, celle: 'aflæsning:' + la, vaerdi: String(v), type: 'tal', registrering_id: null, loenart: la, antal: ['1046', '1047'].includes(la) ? v : v / 60 }, { log: false });
+    for (const r of k.gl) { DATA.opret('Indberetningsdetaljer', { eksport_id: rec.id, celle: null, vaerdi: 'manuel', type: 'tillæg', registrering_id: r.id, loenart: r.loenart, antal: GENE.gældende(r) / 60 }, { log: false }); DATA.ret('Genetillæg', r.id, { status, eksport_id: rec.id }); }
+    for (const x of k.ko) { DATA.opret('Indberetningsdetaljer', { eksport_id: rec.id, celle: null, vaerdi: 'manuel', type: 'konstitution', registrering_id: x.id, loenart: x.loenart, antal: Number(x.antal_enheder) || 0 }, { log: false }); DATA.ret('Konstitution', x.id, { status, eksport_id: rec.id }); }
+    return { rec, antalGene: k.gl.length, antalKonst: k.ko.length };
+  },
+};
+
+function manuelDialog(standard = {}) {
+  const idag = TID.idag();
+  const t = { fra: standard.fra || '', til: standard.til || U.datoPlus(idag.slice(0, 8) + '01', -1), status: 'indberettet', dato: idag, bemærkning: '', medKontrol: true, gene: standard.gene ?? true, konst: standard.konst ?? true };
+  const { el, luk } = UI.dialog('', { bred: true });
+  const tegn = () => {
+    const k = MANUEL.kandidater({ fra: t.fra || '0000-01-01', til: t.til, medKontrol: t.medKontrol, gene: t.gene, konst: t.konst });
+    const kontrol = k.gl.filter(r => r.status === 'kræver_kontrol').length + k.ko.filter(x => KONST.status(x) === 'kræver_kontrol').length;
+    const prTekst = Object.entries(k.pr).sort().map(([la, v]) => `<tr><td>${la}</td><td class="daempet">${U.esc(LØNARTER[la] || '')}</td><td class="n">${['1046', '1047'].includes(la) ? v : U.fmtTimerDec(v)}</td></tr>`).join('');
+    el.innerHTML = `<h2>Markér tillæg som indberettet</h2>
+      <p style="margin:0">Til tillæg, du allerede har indberettet på anden vis, fx når du har tastet ældre arbejdstid ind. Tillæggene kommer ikke med i et lønbilag, og fristerne advarer ikke længere om dem. Appen laver ingen fil.</p>
+      <div class="raekke">
+        <div class="felt"><label for="mi-fra">Fra og med (valgfri)</label><input type="date" id="mi-fra" value="${U.esc(t.fra)}" style="width:auto"></div>
+        <div class="felt"><label for="mi-til">Til og med</label><input type="date" id="mi-til" value="${U.esc(t.til)}" style="width:auto"></div>
+        <div class="felt"><label for="mi-dato">Indberettet den</label><input type="date" id="mi-dato" value="${U.esc(t.dato)}" style="width:auto"></div>
+      </div>
+      <div class="raekke">
+        <label class="afkryds"><input type="checkbox" id="mi-gene"${t.gene ? ' checked' : ''}> Genetillæg (${k.gl.length})</label>
+        <label class="afkryds"><input type="checkbox" id="mi-konst"${t.konst ? ' checked' : ''}> Konstitutionstillæg (${k.ko.length})</label>
+        <label class="afkryds"><input type="checkbox" id="mi-kontrol"${t.medKontrol ? ' checked' : ''}> Også tillæg, der kræver kontrol${kontrol ? ` (${kontrol})` : ''}</label>
+      </div>
+      <div class="raekke">
+        <label class="afkryds"><input type="radio" name="mi-status" value="indberettet"${t.status === 'indberettet' ? ' checked' : ''}> Indberettet (sendt til løn)</label>
+        <label class="afkryds"><input type="radio" name="mi-status" value="afregnet"${t.status === 'afregnet' ? ' checked' : ''}> Afregnet (står på lønsedlen)</label>
+      </div>
+      <div class="felt"><label for="mi-bem">Bemærkning</label><input id="mi-bem" value="${U.esc(t.bemærkning)}" placeholder="fx Indberettet på papirskema før appen blev taget i brug"></div>
+      ${k.gl.length || k.ko.length ? `<table><thead><tr><th>Lønart</th><th></th><th class="n">Timer/antal</th></tr></thead><tbody>${prTekst}</tbody></table>` : advarselBoks('Der er ingen tillæg, der ikke er indberettet, i den valgte periode.', 'blaa')}
+      <div id="mi-fejl"></div>
+      <div class="fod"><button class="knap" data-v="nej">Annullér</button><button class="knap primaer" data-v="ja"${k.gl.length || k.ko.length ? '' : ' disabled'}>Markér ${k.gl.length + k.ko.length} tillæg som ${t.status}</button></div>`;
+    const læs = () => { t.fra = el.querySelector('#mi-fra').value; t.til = el.querySelector('#mi-til').value || t.til; t.dato = el.querySelector('#mi-dato').value || t.dato; t.gene = el.querySelector('#mi-gene').checked; t.konst = el.querySelector('#mi-konst').checked; t.medKontrol = el.querySelector('#mi-kontrol').checked; t.status = el.querySelector('input[name=mi-status]:checked').value; t.bemærkning = el.querySelector('#mi-bem').value.trim(); };
+    el.querySelectorAll('input:not(#mi-bem):not(#mi-dato)').forEach(i => i.onchange = () => { læs(); tegn(); });
+    el.querySelector('[data-v=nej]').onclick = luk;
+    el.querySelector('[data-v=ja]').onclick = () => {
+      læs();
+      try { const r = MANUEL.markér({ fra: t.fra || null, til: t.til, status: t.status, dato: t.dato, bemærkning: t.bemærkning, medKontrol: t.medKontrol, gene: t.gene, konst: t.konst }); luk(); UI.besked(`${r.antalGene + r.antalKonst} tillæg er markeret som ${t.status}. Markeringen kan fortrydes under Historik.`, 'ok', { handling: { tekst: 'Se historik', fn: () => { location.hash = '#historik'; } } }); }
+      catch (e) { el.querySelector('#mi-fejl').innerHTML = advarselBoks(U.esc(e.message), 'roed'); }
+    };
+  };
+  tegn();
+}
+HANDLINGER['manuel-indberettet'] = el => manuelDialog({ gene: el?.dataset?.type !== 'konst', konst: el?.dataset?.type !== 'gene' });
+
+/* Knapper på Genetillæg, Konstitutionstillæg, Indberetning og Historik */
+const glFørManuel = SKÆRM.genetillaeg;
+SKÆRM.genetillaeg = () => glFørManuel().replace('<button class="knap spring" data-h="gl-manuel" style="align-self:end">', '<button class="knap spring" data-h="manuel-indberettet" style="align-self:end">Markér som indberettet</button><button class="knap" data-h="gl-manuel" style="align-self:end">');
+const koFørManuel = SKÆRM.konstitution;
+SKÆRM.konstitution = () => { const h = koFørManuel(); const i = h.indexOf('<h2>Konstitutionsperioder'); if (i < 0) return h; const j = h.indexOf('</h2>', i); return h.slice(0, j) + `<button class="knap lille hoejre" data-h="manuel-indberettet" data-type="konst">Markér som indberettet</button>` + h.slice(j); };
+const histFørManuel = SKÆRM.historik;
+SKÆRM.historik = () => histFørManuel().replace('<a class="hoejre" href="#indberetning">Opret lønbilag</a>', '<span class="hoejre raekke tæt"><button class="knap lille" data-h="manuel-indberettet">Markér tillæg som indberettet</button><a class="knap lille" href="#indberetning">Opret lønbilag</a></span>');
+const ibFørManuel = SKÆRM.indberetning;
+SKÆRM.indberetning = () => ibFørManuel().replace('<a class="hoejre" href="#historik">Tidligere indberetninger</a>', '<span class="hoejre raekke tæt"><button class="knap lille" data-h="manuel-indberettet">Allerede indberettet?</button><a class="knap lille" href="#historik">Tidligere indberetninger</a></span>');
 
 /* ================================================================
    OPSTART

@@ -95,6 +95,7 @@ Login gemmes kun i browseren, aldrig i arbejdstidsfilen. Har Dropbox-appen adgan
 
 ## Versionshistorik
 
+- 15.12.2026 – Version 1.5.0: tillæg kan markeres som indberettet eller afregnet uden for appen (fx ældre data). Markeringen står i historikken og kan fortrydes. 143 automatiske tests.
 - 15.12.2026 – Version 1.4.0: anden normtid i perioder, uger og på enkelte dage (fx nedsat tid), som procent af normal normtid eller timer pr. ugedag. Den mest specifikke ændring vinder. Vises i kalenderen og i dagens vindue, hvor normtiden også kan rettes. 141 automatiske tests.
 - 15.12.2026 – Version 1.3.0: PWA forberedt til push. Knap til installation (vejledning til iPhone og Safari), besked med "Opdatér nu" ved ny version, genveje fra hjemmeskærm og dock, kortet "App og notifikationer" med prøvenotifikation, og service worker, der kan vise pushbeskeder. Selve push er udsat, se `docs/09-pwa-og-push.md`.
 - 15.12.2026 – Version 1.2.0: nyt design. Mørk petrol menu med grupperne Tid, Tillæg og løn og Data, flade kort med kant, større og rolige tal, timebalancen som sidens markante element med farvekant for plus og minus, faste farver for lønarterne (aften lys blå, nat mørk blå, weekend rav) i grafer og kalender, og kalenderfarver, der også virker i systemets mørke tilstand.

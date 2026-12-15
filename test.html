@@ -1123,6 +1123,36 @@ function definer(W) {
     UGENORM.fjern('2026-12-21'); ens(NORMUNDT.alle().length, 1);
     await ventGemt();
   });
+
+  g('Tillæg indberettet uden for appen');
+  t('Markér ældre tillæg som indberettet, og fortryd igen', async () => {
+    await medTillæg([['2026-10-05', '17:00', '20:00'], ['2026-11-10', '18:00', '19:00'], ['2026-12-14', '12:00', '21:30']]);
+    DATA.opret('Konstitution', { start_dato: '2026-11-02', slut_dato: '2026-11-04', dage: '2026-11-02', antal_dage: 3, loenart: '1046', antal_enheder: 3, godkendt: TID.nuISO(), status: 'klar' });
+    const { MANUEL } = W.GS;
+    const k = MANUEL.kandidater({ til: '2026-11-30' }); ens([k.gl.length, k.ko.length, k.pr['1030'], k.pr['1046']], [3, 1, 120, 3]);
+    const r = MANUEL.markér({ til: '2026-11-30', status: 'indberettet', dato: '2026-12-01', bemærkning: 'Papirskema' });
+    ens([r.antalGene, r.antalKonst], [3, 1]);
+    const rec = DATA.find('Indberetninger', r.rec.id); ens([rec.status, rec.fil_placering, rec.periode_fra, rec.periode_til], ['indberettet', 'manuel', '2026-10-05', '2026-11-30']);
+    sand(DATA.aktive('Genetillæg').filter(g => g.dato <= '2026-11-30').every(g => g.status === 'indberettet' && g.eksport_id === rec.id));
+    ens(DATA.aktive('Genetillæg').filter(g => g.dato > '2026-11-30').map(g => g.status), ['klar', 'klar', 'klar']);
+    const b = LØNBILAG.byg(); ens(b.bilag[0].hverdag.map(s => s.dato), ['2026-12-14'], 'markerede tillæg kommer ikke med i lønbilaget'); ens(b.konst.length, 0);
+    // Ændres arbejdstiden bagefter, bliver tillægget låst og får en advarsel
+    const a = DATA.aktive('Arbejdstid').find(x => x.dato === '2026-10-05'); DATA.ret('Arbejdstid', a.id, { start_tid: '18:30' }); GENE.synk();
+    sand(DATA.aktive('Genetillæg').filter(g => g.arbejde_id === a.id).some(g => String(g.advarsler).includes('kan_kraeve_korrektion')), 'ændring efter markering giver advarsel');
+    let fejl = null; try { MANUEL.markér({ til: '2026-11-30' }); } catch (e) { fejl = e.message; } sand(fejl && fejl.includes('ingen tillæg'));
+    LØNBILAG.sætStatus(rec.id, 'annulleret');
+    ens(DATA.aktive('Genetillæg').filter(g => g.dato <= '2026-11-30').every(g => !g.eksport_id && !GENE.LÅST.has(g.status)), true);
+    ens(DATA.find('Konstitution', DATA.aktive('Konstitution')[0].id).status, 'klar');
+    await ventGemt();
+  });
+  t('Afregnet direkte og kun konstitution', async () => {
+    await medTillæg([['2026-10-05', '17:00', '20:00']]);
+    DATA.opret('Konstitution', { start_dato: '2026-10-12', slut_dato: '2026-10-16', dage: '2026-10-12', antal_dage: 5, loenart: '1047', antal_enheder: 5, godkendt: TID.nuISO(), status: 'klar' });
+    const r = W.GS.MANUEL.markér({ til: '2026-10-31', status: 'afregnet', gene: false });
+    ens([r.antalGene, r.antalKonst], [0, 1]); ens(DATA.find('Indberetninger', r.rec.id).status, 'afregnet');
+    sand(DATA.aktive('Genetillæg').every(g => g.status === 'klar'));
+    await ventGemt();
+  });
 }
 
 async function kør() {
